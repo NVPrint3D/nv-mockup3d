@@ -77,9 +77,30 @@
   const exportNote = document.getElementById('exportNote');
   const recordingOverlay = document.getElementById('recordingOverlay');
   const recBarFill = document.getElementById('recBarFill');
+  const orbitHint = document.getElementById('orbitHint');
+  const btnModeOrbit = document.getElementById('btnModeOrbit');
+  const btnModeMove = document.getElementById('btnModeMove');
 
   const scene = new window.NVScene(canvas3d);
   const artCanvas = new window.NVArtCanvas();
+
+  const artBoardTitle = document.getElementById('artBoardTitle');
+  const artBoardWrap = document.getElementById('artBoardWrap');
+  const artPreview2d = document.getElementById('artPreview2d');
+  const btnToggleGrid = document.getElementById('btnToggleGrid');
+
+  const artEditor2D = new window.NVArtEditor2D(artPreview2d, artBoardWrap, artCanvas, () => {
+    renderLayersUi();
+    updateDpiUi();
+  });
+
+  artCanvas.onRender = () => artEditor2D.draw();
+
+  btnToggleGrid.addEventListener('click', () => {
+    const next = !artEditor2D.showGrid;
+    artEditor2D.setShowGrid(next);
+    btnToggleGrid.classList.toggle('active', next);
+  });
 
   function getSpec() {
     return products.catalog[state.productId];
@@ -211,6 +232,7 @@
 
       chip.addEventListener('click', () => {
         artCanvas.setActiveLayer(l.id);
+        artEditor2D.draw();
         renderLayersUi();
         updateDpiUi();
       });
@@ -265,6 +287,8 @@
     renderProductPills();
     renderProductOptions();
     artCanvas.setProductSpec(spec, state.color);
+    artBoardTitle.textContent = `Área plana: ${spec.artWidthMm} × ${spec.artHeightMm} mm`;
+    artEditor2D.updateAspect();
     rebuildModel(true);
     renderLayersUi();
     updateDpiUi();
@@ -503,6 +527,148 @@
     scene.resetCamera(spec.cameraPos, spec.cameraTarget);
   });
 
+  // Modo de toque: Girar produto vs Mover arte
+  let interactionMode = 'orbit';
+  const activePointers = new Map();
+  let lastDragPos = null;
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  const raycaster = new THREE.Raycaster();
+
+  function setInteractionMode(mode) {
+    interactionMode = mode === 'move-art' ? 'move-art' : 'orbit';
+    scene.setInteractionMode(interactionMode);
+    btnModeOrbit.classList.toggle('active', interactionMode === 'orbit');
+    btnModeMove.classList.toggle('active', interactionMode === 'move-art');
+    orbitHint.textContent =
+      interactionMode === 'move-art'
+        ? 'Arraste para mover a arte • Pinça/scroll redimensiona'
+        : 'Arraste para girar • Pinça/scroll para zoom';
+    canvas3d.style.cursor = interactionMode === 'move-art' ? 'grab' : 'default';
+    activePointers.clear();
+    lastDragPos = null;
+  }
+
+  btnModeOrbit.addEventListener('click', () => setInteractionMode('orbit'));
+  btnModeMove.addEventListener('click', () => setInteractionMode('move-art'));
+
+  function trySelectLayerAtPointer(clientX, clientY) {
+    if (!scene.currentProduct || artCanvas.layers.length <= 1) return;
+    const rect = canvas3d.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, scene.camera);
+    const meshes = [];
+    scene.currentProduct.group.traverse((obj) => {
+      if (obj.isMesh) meshes.push(obj);
+    });
+    const hits = raycaster.intersectObjects(meshes, false);
+    const artHit = hits.find((h) => h.uv && (
+      h.object.material === scene.currentProduct.artMaterial ||
+      (Array.isArray(h.object.material) && h.object.material.includes(scene.currentProduct.artMaterial))
+    ));
+    if (!artHit) return;
+
+    // Converte UV [0..1] para coordenadas normalizadas [-0.5..0.5]
+    let u = artHit.uv.x + (artCanvas.texture ? artCanvas.texture.offset.x : 0);
+    u = ((u % 1) + 1) % 1;
+    const hitX = u - 0.5;
+    const hitY = (1 - artHit.uv.y) - 0.5;
+
+    // Procura de cima para baixo a camada mais próxima do toque
+    for (let i = artCanvas.layers.length - 1; i >= 0; i--) {
+      const l = artCanvas.layers[i];
+      const radius = 0.28 * Math.min(1.5, l.scale || 1);
+      if (Math.hypot(hitX - (l.offsetX || 0), hitY - (l.offsetY || 0)) <= radius) {
+        artCanvas.setActiveLayer(l.id);
+        renderLayersUi();
+        updateDpiUi();
+        break;
+      }
+    }
+  }
+
+  function getPinchDistance() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  }
+
+  canvas3d.addEventListener('pointerdown', (e) => {
+    if (interactionMode !== 'move-art') return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (canvas3d.setPointerCapture) {
+      try { canvas3d.setPointerCapture(e.pointerId); } catch {}
+    }
+
+    if (activePointers.size === 1) {
+      trySelectLayerAtPointer(e.clientX, e.clientY);
+      lastDragPos = { x: e.clientX, y: e.clientY };
+      canvas3d.style.cursor = 'grabbing';
+    } else if (activePointers.size === 2) {
+      pinchStartDist = getPinchDistance();
+      const active = artCanvas.getActiveLayer();
+      pinchStartScale = active ? active.scale || 1 : 1;
+    }
+  });
+
+  canvas3d.addEventListener('pointermove', (e) => {
+    if (interactionMode !== 'move-art' || !activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    const active = artCanvas.getActiveLayer();
+    if (!active) return;
+
+    if (activePointers.size === 1 && lastDragPos) {
+      const dx = e.clientX - lastDragPos.x;
+      const dy = e.clientY - lastDragPos.y;
+      lastDragPos = { x: e.clientX, y: e.clientY };
+
+      const baseSpan = Math.max(220, Math.min(canvas3d.clientWidth, canvas3d.clientHeight));
+      const sens = 1.45 / baseSpan;
+      const nextX = Math.max(-0.5, Math.min(0.5, (active.offsetX || 0) + dx * sens));
+      const nextY = Math.max(-0.5, Math.min(0.5, (active.offsetY || 0) + dy * sens));
+      artCanvas.updateActiveLayer({ offsetX: nextX, offsetY: nextY });
+      renderLayersUi();
+    } else if (activePointers.size === 2 && pinchStartDist > 10) {
+      const dist = getPinchDistance();
+      const nextScale = Math.max(0.2, Math.min(2.2, pinchStartScale * (dist / pinchStartDist)));
+      artCanvas.updateActiveLayer({ scale: nextScale });
+      renderLayersUi();
+      updateDpiUi();
+    }
+  });
+
+  const endPointer = (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchStartDist = 0;
+    if (activePointers.size === 1) {
+      const [only] = activePointers.values();
+      lastDragPos = { x: only.x, y: only.y };
+    } else if (activePointers.size === 0) {
+      lastDragPos = null;
+      if (interactionMode === 'move-art') canvas3d.style.cursor = 'grab';
+    }
+  };
+
+  canvas3d.addEventListener('pointerup', endPointer);
+  canvas3d.addEventListener('pointercancel', endPointer);
+
+  canvas3d.addEventListener('wheel', (e) => {
+    if (interactionMode !== 'move-art') return;
+    const active = artCanvas.getActiveLayer();
+    if (!active) return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.06 : -0.06;
+    const nextScale = Math.max(0.2, Math.min(2.2, (active.scale || 1) + delta));
+    artCanvas.updateActiveLayer({ scale: nextScale });
+    renderLayersUi();
+    updateDpiUi();
+  }, { passive: false });
+
   // Inicialização
   selectProduct(state.productId);
   window.NVArtCanvas.generateSampleImage(getSpec(), (img, name) => {
@@ -514,7 +680,9 @@
   // API para testes automatizados
   window.__NV_APP__ = {
     artCanvas,
+    artEditor2D,
     selectProduct,
+    setInteractionMode,
     refreshUi: () => { renderLayersUi(); updateDpiUi(); syncArtBgUi(); },
     setBackground: (bg) => {
       const card = document.querySelector(`#bgGrid .bg-card[data-bg="${bg}"]`);

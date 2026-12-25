@@ -35,6 +35,16 @@
             <span id="specText">Área de arte: 251 × 95 mm</span>
           </div>
 
+          <!-- Modo de toque: Girar produto vs Mover arte -->
+          <div class="touch-mode-bar" id="touchModeBar" role="group" aria-label="Modo de toque">
+            <button type="button" class="touch-mode-btn active" data-mode="orbit" id="btnModeOrbit">
+              Girar produto
+            </button>
+            <button type="button" class="touch-mode-btn" data-mode="move-art" id="btnModeMove">
+              Mover arte
+            </button>
+          </div>
+
           <!-- Dica de interação -->
           <div class="orbit-hint" id="orbitHint">
             Arraste para girar • Pinça/scroll para zoom
@@ -83,6 +93,17 @@
 
             <div class="art-warning hidden" id="artWarning">
               <strong>Atenção:</strong> <span id="artWarningText"></span>
+            </div>
+
+            <!-- Quadro plano 2D da área de impressão -->
+            <div class="art-board-section" id="artBoardSection">
+              <div class="art-board-header">
+                <span id="artBoardTitle">Área plana: 251 × 95 mm</span>
+                <button type="button" class="mini-btn active" id="btnToggleGrid">Grade</button>
+              </div>
+              <div class="art-board-wrap" id="artBoardWrap">
+                <canvas id="artPreview2d"></canvas>
+              </div>
             </div>
 
             <!-- Lista de camadas -->
@@ -331,6 +352,7 @@
   <script src="js/products/tshirt.js"></script>
   <script src="js/products/keychain.js"></script>
   <script src="js/art-canvas.js"></script>
+  <script src="js/art-editor-2d.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/app.js"></script>
 </body>

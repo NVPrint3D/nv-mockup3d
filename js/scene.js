@@ -192,6 +192,10 @@ window.NVScene = class NVScene {
     this.controls.update();
   }
 
+  setInteractionMode(mode) {
+    this.controls.enabled = mode !== 'move-art';
+  }
+
   resize() {
     const parent = this.canvas.parentElement;
     if (!parent) return;

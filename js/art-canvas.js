@@ -30,6 +30,7 @@ window.NVArtCanvas = class NVArtCanvas {
     this.layers = [];
     this.activeLayerId = null;
     this._nextId = 1;
+    this.onRender = null;
   }
 
   setProductSpec(spec, baseColor) {
@@ -241,6 +242,7 @@ window.NVArtCanvas = class NVArtCanvas {
         ctx.fillText('Suba sua arte (PNG ou JPG)', w * 0.5, h * 0.5);
       }
       this.texture.needsUpdate = true;
+      if (this.onRender) this.onRender();
       return;
     }
 
@@ -272,6 +274,7 @@ window.NVArtCanvas = class NVArtCanvas {
     }
 
     this.texture.needsUpdate = true;
+    if (this.onRender) this.onRender();
   }
 
   _drawImageLayer(ctx, layer, w, h) {
