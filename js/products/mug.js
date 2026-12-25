@@ -301,11 +301,52 @@ window.NV_BUILDERS.caneca = function buildMug(artTexture, options) {
   const rotY = -0.22;
   group.rotation.y = rotY;
 
-  // Alinhamento matemático: centro do quadro 2D (u = 0.5) coincide com o eixo frontal voltado à câmera
+  // Alinhamento matemático exato: centro do quadro 2D (u = 0.5) projeta no centro da silhueta do corpo
   const camPos = modelSpec.cameraPos || [0.15, 0.60, 2.75];
   const camTarget = modelSpec.cameraTarget || [0.06, 0.48, 0];
-  const camAngle = Math.atan2(camPos[0] - camTarget[0], camPos[2] - camTarget[2]);
-  let thetaFront = camAngle - rotY;
+  const rArt = outerR + 0.002;
+  const ySlice = camTarget[1];
+
+  const fwd = new THREE.Vector3(
+    camTarget[0] - camPos[0],
+    camTarget[1] - camPos[1],
+    camTarget[2] - camPos[2]
+  ).normalize();
+  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+
+  const projU = (phi) => {
+    const qx = rArt * Math.sin(phi) - camPos[0];
+    const qy = ySlice - camPos[1];
+    const qz = rArt * Math.cos(phi) - camPos[2];
+    const depth = qx * fwd.x + qy * fwd.y + qz * fwd.z;
+    const horiz = qx * right.x + qy * right.y + qz * right.z;
+    return horiz / Math.max(1e-6, depth);
+  };
+
+  // Extremos tangentes da silhueta no plano XZ
+  const distXZ = Math.hypot(camPos[0], camPos[2]);
+  const alphaCam = Math.atan2(camPos[0], camPos[2]);
+  const tangentHalf = Math.acos(Math.min(0.999, rArt / Math.max(rArt + 0.01, distXZ)));
+  let phiLeft = alphaCam - tangentHalf;
+  let phiRight = alphaCam + tangentHalf;
+  if (projU(phiLeft) > projU(phiRight)) {
+    const tmp = phiLeft;
+    phiLeft = phiRight;
+    phiRight = tmp;
+  }
+  const uCenter = 0.5 * (projU(phiLeft) + projU(phiRight));
+
+  // Bisseção para achar o ângulo mundo cuja projeção coincide com uCenter
+  let lo = phiLeft;
+  let hi = phiRight;
+  for (let i = 0; i < 32; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (projU(mid) < uCenter) lo = mid;
+    else hi = mid;
+  }
+  const phiWorld = 0.5 * (lo + hi);
+
+  let thetaFront = phiWorld - rotY;
   while (thetaFront < thetaStart) thetaFront += Math.PI * 2;
   while (thetaFront >= thetaStart + Math.PI * 2) thetaFront -= Math.PI * 2;
 
