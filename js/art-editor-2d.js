@@ -62,8 +62,9 @@ window.NVArtEditor2D = class NVArtEditor2D {
   _getLayerBox(layer) {
     const w = this.canvas.width;
     const h = this.canvas.height;
-    const srcW = this.artCanvas.canvas.width;
-    const srcH = this.artCanvas.canvas.height;
+    const srcCanvas = this.artCanvas.getCurrentCanvas ? this.artCanvas.getCurrentCanvas() : this.artCanvas.canvas;
+    const srcW = srcCanvas.width;
+    const srcH = srcCanvas.height;
     const scale = layer.scale || 1.0;
 
     let boxW = w * 0.45 * scale;
@@ -134,8 +135,9 @@ window.NVArtEditor2D = class NVArtEditor2D {
       }
     }
 
-    // Copia a arte composta exata
-    ctx.drawImage(this.artCanvas.canvas, 0, 0, w, h);
+    // Copia a arte composta exata do lado ativo
+    const srcCanvas = this.artCanvas.getCurrentCanvas ? this.artCanvas.getCurrentCanvas() : this.artCanvas.canvas;
+    ctx.drawImage(srcCanvas, 0, 0, w, h);
 
     // Grade leve opcional + marca de centro
     if (this.showGrid) {
@@ -233,6 +235,7 @@ window.NVArtEditor2D = class NVArtEditor2D {
         this.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         const active = this.artCanvas.getActiveLayer();
         this.pinchStartScale = active ? active.scale || 1 : 1;
+        this.pinchStartFontSize = active ? active.fontSize || 100 : 100;
         this.dragMode = 'pinch';
         return;
       }
@@ -249,6 +252,7 @@ window.NVArtEditor2D = class NVArtEditor2D {
           this.dragMode = 'resize';
           this.resizeStartDist = Math.max(12, Math.hypot(pt.x - box.cx, pt.y - box.cy));
           this.resizeStartScale = active.scale || 1;
+          this.resizeStartFontSize = active.fontSize || 100;
           return;
         }
       }
@@ -276,8 +280,14 @@ window.NVArtEditor2D = class NVArtEditor2D {
       if (this.dragMode === 'pinch' && this.pointers.size === 2 && this.pinchStartDist > 10) {
         const pts = Array.from(this.pointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        const nextScale = Math.max(0.2, Math.min(2.2, this.pinchStartScale * (dist / this.pinchStartDist)));
-        this.artCanvas.updateActiveLayer({ scale: nextScale });
+        const factor = dist / this.pinchStartDist;
+        if (active.type === 'text') {
+          const nextSize = Math.round(Math.max(30, Math.min(300, (this.pinchStartFontSize || 100) * factor)));
+          this.artCanvas.updateActiveLayer({ fontSize: nextSize });
+        } else {
+          const nextScale = Math.max(0.2, Math.min(2.2, this.pinchStartScale * factor));
+          this.artCanvas.updateActiveLayer({ scale: nextScale });
+        }
         if (this.onSyncUi) this.onSyncUi();
         return;
       }
@@ -286,8 +296,14 @@ window.NVArtEditor2D = class NVArtEditor2D {
         const box = this._getLayerBox(active);
         const pt = this._toCanvasCoords(e.clientX, e.clientY);
         const dist = Math.max(12, Math.hypot(pt.x - box.cx, pt.y - box.cy));
-        const nextScale = Math.max(0.2, Math.min(2.2, this.resizeStartScale * (dist / this.resizeStartDist)));
-        this.artCanvas.updateActiveLayer({ scale: nextScale });
+        const factor = dist / this.resizeStartDist;
+        if (active.type === 'text') {
+          const nextSize = Math.round(Math.max(30, Math.min(300, (this.resizeStartFontSize || 100) * factor)));
+          this.artCanvas.updateActiveLayer({ fontSize: nextSize });
+        } else {
+          const nextScale = Math.max(0.2, Math.min(2.2, this.resizeStartScale * factor));
+          this.artCanvas.updateActiveLayer({ scale: nextScale });
+        }
         if (this.onSyncUi) this.onSyncUi();
         return;
       }
@@ -320,9 +336,15 @@ window.NVArtEditor2D = class NVArtEditor2D {
       const active = this.artCanvas.getActiveLayer();
       if (!active) return;
       e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.06 : -0.06;
-      const nextScale = Math.max(0.2, Math.min(2.2, (active.scale || 1) + delta));
-      this.artCanvas.updateActiveLayer({ scale: nextScale });
+      if (active.type === 'text') {
+        const delta = e.deltaY < 0 ? 10 : -10;
+        const nextSize = Math.round(Math.max(30, Math.min(300, (active.fontSize || 100) + delta)));
+        this.artCanvas.updateActiveLayer({ fontSize: nextSize });
+      } else {
+        const delta = e.deltaY < 0 ? 0.06 : -0.06;
+        const nextScale = Math.max(0.2, Math.min(2.2, (active.scale || 1) + delta));
+        this.artCanvas.updateActiveLayer({ scale: nextScale });
+      }
       if (this.onSyncUi) this.onSyncUi();
     }, { passive: false });
   }

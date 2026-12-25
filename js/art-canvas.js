@@ -13,12 +13,22 @@ window.NVArtCanvas = class NVArtCanvas {
     this.canvas.height = 1024;
     this.ctx = this.canvas.getContext('2d');
 
+    this.backCanvas = document.createElement('canvas');
+    this.backCanvas.width = 2048;
+    this.backCanvas.height = 1024;
+    this.backCtx = this.backCanvas.getContext('2d');
+
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.encoding = THREE.sRGBEncoding;
     this.texture.anisotropy = 8;
 
+    this.backTexture = new THREE.CanvasTexture(this.backCanvas);
+    this.backTexture.encoding = THREE.sRGBEncoding;
+    this.backTexture.anisotropy = 8;
+
     this.baseColor = '#ffffff';
     this.productSpec = null;
+    this.side = 'front'; // 'front' | 'back'
 
     this.bg = {
       mode: 'none', // 'none' | 'solid' | 'gradient'
@@ -29,8 +39,43 @@ window.NVArtCanvas = class NVArtCanvas {
 
     this.layers = [];
     this.activeLayerId = null;
+    this.sideStates = {
+      front: { layers: [], activeLayerId: null, bg: { mode: 'none', color1: '#ffffff', color2: '#dbeafe', dir: 'vertical' } },
+      back: { layers: [], activeLayerId: null, bg: { mode: 'none', color1: '#ffffff', color2: '#dbeafe', dir: 'vertical' } }
+    };
     this._nextId = 1;
     this.onRender = null;
+  }
+
+  getCurrentCanvas() {
+    return this.side === 'back' ? this.backCanvas : this.canvas;
+  }
+
+  _saveCurrentSideState() {
+    this.sideStates[this.side] = {
+      layers: this.layers,
+      activeLayerId: this.activeLayerId,
+      bg: { ...this.bg }
+    };
+  }
+
+  setSide(nextSide) {
+    const target = nextSide === 'back' ? 'back' : 'front';
+    if (this.side === target) return;
+    this._saveCurrentSideState();
+    this.side = target;
+    const st = this.sideStates[target];
+    this.layers = st.layers || [];
+    this.activeLayerId = st.activeLayerId || (this.layers[0] ? this.layers[0].id : null);
+    this.bg = { ...(st.bg || { mode: 'none', color1: '#ffffff', color2: '#dbeafe', dir: 'vertical' }) };
+    this.render();
+  }
+
+  hasBackContent() {
+    const st = this.side === 'back'
+      ? { layers: this.layers, bg: this.bg }
+      : this.sideStates.back;
+    return (st.layers && st.layers.length > 0) || (st.bg && st.bg.mode !== 'none');
   }
 
   setProductSpec(spec, baseColor) {
@@ -45,18 +90,24 @@ window.NVArtCanvas = class NVArtCanvas {
     if (this.canvas.width !== nextW || this.canvas.height !== nextH) {
       this.canvas.width = nextW;
       this.canvas.height = nextH;
+      this.backCanvas.width = nextW;
+      this.backCanvas.height = nextH;
       if (this.texture) this.texture.dispose();
       this.texture = new THREE.CanvasTexture(this.canvas);
       this.texture.encoding = THREE.sRGBEncoding;
       this.texture.anisotropy = 8;
+      if (this.backTexture) this.backTexture.dispose();
+      this.backTexture = new THREE.CanvasTexture(this.backCanvas);
+      this.backTexture.encoding = THREE.sRGBEncoding;
+      this.backTexture.anisotropy = 8;
     }
 
-    this.render();
+    this.renderAllSides();
   }
 
   setBaseColor(hex) {
     this.baseColor = hex;
-    this.render();
+    this.renderAllSides();
   }
 
   setArtBackground(partial) {
@@ -200,21 +251,38 @@ window.NVArtCanvas = class NVArtCanvas {
     this.centerActiveLayer();
   }
 
+  renderAllSides() {
+    this._saveCurrentSideState();
+    this._renderTarget('front', this.sideStates.front);
+    this._renderTarget('back', this.sideStates.back);
+    if (this.onRender) this.onRender();
+  }
+
   render() {
-    const { width: w, height: h } = this.canvas;
-    const ctx = this.ctx;
+    this._saveCurrentSideState();
+    this._renderTarget(this.side, { layers: this.layers, bg: this.bg });
+    if (this.onRender) this.onRender();
+  }
+
+  _renderTarget(targetSide, stateObj) {
+    const targetCanvas = targetSide === 'back' ? this.backCanvas : this.canvas;
+    const ctx = targetSide === 'back' ? this.backCtx : this.ctx;
+    const targetTex = targetSide === 'back' ? this.backTexture : this.texture;
+    const { width: w, height: h } = targetCanvas;
+    const bg = (stateObj && stateObj.bg) || { mode: 'none', color1: '#ffffff', color2: '#dbeafe', dir: 'vertical' };
+    const layers = (stateObj && stateObj.layers) || [];
 
     // 1. Fundo da área de arte
-    if (this.bg.mode === 'solid') {
-      ctx.fillStyle = this.bg.color1 || '#ffffff';
+    if (bg.mode === 'solid') {
+      ctx.fillStyle = bg.color1 || '#ffffff';
       ctx.fillRect(0, 0, w, h);
-    } else if (this.bg.mode === 'gradient') {
+    } else if (bg.mode === 'gradient') {
       const grad =
-        this.bg.dir === 'horizontal'
+        bg.dir === 'horizontal'
           ? ctx.createLinearGradient(0, 0, w, 0)
           : ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, this.bg.color1 || '#ffffff');
-      grad.addColorStop(1, this.bg.color2 || '#dbeafe');
+      grad.addColorStop(0, bg.color1 || '#ffffff');
+      grad.addColorStop(1, bg.color2 || '#dbeafe');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
     } else if (this.baseColor === 'transparent') {
@@ -225,8 +293,8 @@ window.NVArtCanvas = class NVArtCanvas {
     }
 
     // 2. Estado vazio discreto
-    if (this.layers.length === 0) {
-      if (this.bg.mode === 'none') {
+    if (layers.length === 0) {
+      if (bg.mode === 'none') {
         const isDark = this.isColorDark(this.baseColor);
         ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.14)';
         ctx.lineWidth = Math.max(4, w * 0.003);
@@ -239,10 +307,9 @@ window.NVArtCanvas = class NVArtCanvas {
         ctx.font = `600 ${Math.round(Math.min(w, h) * 0.055)}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('Suba sua arte (PNG ou JPG)', w * 0.5, h * 0.5);
+        ctx.fillText(targetSide === 'back' ? 'Arte da contra capa' : 'Suba sua arte (PNG ou JPG)', w * 0.5, h * 0.5);
       }
-      this.texture.needsUpdate = true;
-      if (this.onRender) this.onRender();
+      targetTex.needsUpdate = true;
       return;
     }
 
@@ -250,7 +317,7 @@ window.NVArtCanvas = class NVArtCanvas {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    for (const layer of this.layers) {
+    for (const layer of layers) {
       ctx.save();
       ctx.globalAlpha = typeof layer.opacity === 'number' ? layer.opacity : 1.0;
 
@@ -273,8 +340,7 @@ window.NVArtCanvas = class NVArtCanvas {
       ctx.restore();
     }
 
-    this.texture.needsUpdate = true;
-    if (this.onRender) this.onRender();
+    targetTex.needsUpdate = true;
   }
 
   _drawImageLayer(ctx, layer, w, h) {
@@ -506,6 +572,49 @@ window.NVArtCanvas = class NVArtCanvas {
 
     const img = new Image();
     img.onload = () => callback(img, 'arte-exemplo-nv.png');
+    img.src = c.toDataURL('image/png');
+  }
+
+  static generateBackSampleImage(productSpec, callback) {
+    const c = document.createElement('canvas');
+    const ratio = productSpec.artWidthMm / productSpec.artHeightMm;
+    c.width = ratio >= 1 ? 1800 : Math.round(1800 * ratio);
+    c.height = ratio >= 1 ? Math.round(1800 / ratio) : 1800;
+
+    const ctx = c.getContext('2d');
+    const w = c.width;
+    const h = c.height;
+
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e3a5f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = Math.max(3, Math.min(w, h) * 0.005);
+    const pad = Math.min(w, h) * 0.07;
+    ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+
+    const base = Math.min(w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `700 ${Math.round(base * 0.095)}px Georgia, serif`;
+    ctx.fillText('Feito com carinho', w * 0.5, h * 0.36);
+
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = `600 ${Math.round(base * 0.052)}px sans-serif`;
+    ctx.fillText('@nvpapelaria', w * 0.5, h * 0.50);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `500 ${Math.round(base * 0.044)}px sans-serif`;
+    ctx.fillText('WhatsApp (62) 99999-0000', w * 0.5, h * 0.60);
+    ctx.fillText('Goiânia • GO', w * 0.5, h * 0.69);
+
+    const img = new Image();
+    img.onload = () => callback(img, 'contra-capa-exemplo-nv.png');
     img.src = c.toDataURL('image/png');
   }
 };

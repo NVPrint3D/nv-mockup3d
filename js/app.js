@@ -10,6 +10,10 @@
     color: products.catalog[products.activeOrder[0]].defaultColor,
     binding: 'spiral',
     mugInterior: 'match',
+    mugModel: products.catalog.caneca.defaultModel || 'masterprint',
+    coloredInteriorColor: '#dc2626',
+    magicState: 'cold',
+    coverSide: 'front',
     bgMode: 'studio'
   };
 
@@ -20,7 +24,12 @@
   const colorSwatches = document.getElementById('colorSwatches');
   const bindingGroup = document.getElementById('bindingGroup');
   const mugStyleGroup = document.getElementById('mugStyleGroup');
+  const mugModelGroup = document.getElementById('mugModelGroup');
+  const mugModelGrid = document.getElementById('mugModelGrid');
+  const mugMagicGroup = document.getElementById('mugMagicGroup');
+  const productColorGroup = document.getElementById('productColorGroup');
   const productInfoBox = document.getElementById('productInfoBox');
+  const coverSideBar = document.getElementById('coverSideBar');
 
   const artInput = document.getElementById('artInput');
   const btnAddText = document.getElementById('btnAddText');
@@ -88,6 +97,20 @@
   const artBoardWrap = document.getElementById('artBoardWrap');
   const artPreview2d = document.getElementById('artPreview2d');
   const btnToggleGrid = document.getElementById('btnToggleGrid');
+  const btnBoardAddPhoto = document.getElementById('btnBoardAddPhoto');
+
+  const quickTextBar = document.getElementById('quickTextBar');
+  const quickTextInput = document.getElementById('quickTextInput');
+  const quickTextSize = document.getElementById('quickTextSize');
+  const quickTextSizeVal = document.getElementById('quickTextSizeVal');
+  const btnQuickTextMinus = document.getElementById('btnQuickTextMinus');
+  const btnQuickTextPlus = document.getElementById('btnQuickTextPlus');
+  const quickTextFont = document.getElementById('quickTextFont');
+  const quickTextColor = document.getElementById('quickTextColor');
+  const btnQuickTextBold = document.getElementById('btnQuickTextBold');
+  const quickTextStrokeColor = document.getElementById('quickTextStrokeColor');
+  const quickTextStrokeWidth = document.getElementById('quickTextStrokeWidth');
+  const quickTextStrokeWidthVal = document.getElementById('quickTextStrokeWidthVal');
 
   const artEditor2D = new window.NVArtEditor2D(artPreview2d, artBoardWrap, artCanvas, () => {
     renderLayersUi();
@@ -103,7 +126,20 @@
   });
 
   function getSpec() {
-    return products.catalog[state.productId];
+    const base = products.catalog[state.productId];
+    if (state.productId === 'caneca' && base.models) {
+      const m = base.models[state.mugModel] || base.models[base.defaultModel];
+      return {
+        ...base,
+        ...m,
+        id: 'caneca',
+        modelId: m.id,
+        colors: base.colors,
+        defaultColor: base.defaultColor,
+        hasMugModels: true
+      };
+    }
+    return base;
   }
 
   function renderProductPills() {
@@ -125,16 +161,42 @@
     }
   }
 
+  function renderMugModels() {
+    const base = products.catalog.caneca;
+    if (state.productId !== 'caneca' || !base.models) {
+      mugModelGroup.classList.add('hidden');
+      return;
+    }
+    mugModelGroup.classList.remove('hidden');
+    mugModelGrid.innerHTML = '';
+    const order = base.modelOrder || Object.keys(base.models);
+    order.forEach((mId) => {
+      const m = base.models[mId];
+      if (!m) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `model-chip${mId === state.mugModel ? ' active' : ''}`;
+      btn.textContent = m.shortName || m.name;
+      btn.dataset.model = mId;
+      btn.addEventListener('click', () => selectMugModel(mId));
+      mugModelGrid.appendChild(btn);
+    });
+  }
+
   function renderProductOptions() {
     const spec = getSpec();
     specText.textContent = `Área de arte: ${spec.artWidthMm} × ${spec.artHeightMm} mm`;
     productInfoBox.textContent = spec.infoText;
 
+    renderMugModels();
+
+    productColorGroup.classList.toggle('hidden', Boolean(spec.hideColorSwatches));
     colorSwatches.innerHTML = '';
+    const activeSwatchColor = spec.forceColoredInterior ? state.coloredInteriorColor : state.color;
     spec.colors.forEach((c) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `swatch-btn${c.hex === state.color ? ' active' : ''}`;
+      btn.className = `swatch-btn${c.hex === activeSwatchColor ? ' active' : ''}`;
       if (c.hex === 'transparent') {
         btn.classList.add('bg-prev-transparent');
       } else {
@@ -143,8 +205,12 @@
       btn.title = c.name;
       btn.setAttribute('aria-label', c.name);
       btn.addEventListener('click', () => {
-        state.color = c.hex;
-        artCanvas.setBaseColor(c.hex);
+        if (spec.forceColoredInterior) {
+          state.coloredInteriorColor = c.hex;
+        } else {
+          state.color = c.hex;
+          artCanvas.setBaseColor(c.hex);
+        }
         rebuildModel(false);
         renderProductOptions();
       });
@@ -153,6 +219,8 @@
 
     bindingGroup.classList.toggle('hidden', !spec.hasBinding);
     mugStyleGroup.classList.toggle('hidden', !spec.hasMugInterior);
+    mugMagicGroup.classList.toggle('hidden', !spec.hasMagicToggle);
+    coverSideBar.classList.toggle('hidden', !spec.hasBackCover);
   }
 
   function rebuildModel(resetCam) {
@@ -162,11 +230,19 @@
 
     const instance = builder(artCanvas.texture, {
       color: state.color,
+      coloredInteriorColor: state.coloredInteriorColor,
       binding: state.binding,
-      mugInterior: state.mugInterior
+      mugInterior: state.mugInterior,
+      modelSpec: spec,
+      magicState: state.magicState,
+      backArtTexture: artCanvas.backTexture
     });
 
-    scene.setProduct(instance, spec.cameraPos, spec.cameraTarget, resetCam);
+    let camPos = spec.cameraPos;
+    if (spec.hasBackCover && state.coverSide === 'back' && camPos) {
+      camPos = [-camPos[0], camPos[1], -camPos[2]];
+    }
+    scene.setProduct(instance, camPos, spec.cameraTarget, resetCam);
   }
 
   function updateDpiUi() {
@@ -201,6 +277,7 @@
     if (layers.length === 0) {
       layersBar.classList.add('hidden');
       layerEditor.classList.add('hidden');
+      quickTextBar.classList.add('hidden');
       return;
     }
 
@@ -243,25 +320,31 @@
     const active = artCanvas.getActiveLayer();
     if (!active) {
       layerEditor.classList.add('hidden');
+      quickTextBar.classList.add('hidden');
       return;
     }
 
     layerEditor.classList.remove('hidden');
     fitModesGroup.classList.toggle('hidden', active.type !== 'image');
-    textEditorBox.classList.toggle('hidden', active.type !== 'text');
+    // Texto é editado no painel rápido logo abaixo do quadro (#quickTextBar)
+    textEditorBox.classList.add('hidden');
+    quickTextBar.classList.toggle('hidden', active.type !== 'text');
 
     if (active.type === 'image') {
       document.querySelectorAll('#fitModesGrid .fit-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.fit === (active.fitMode || 'contain'));
       });
     } else if (active.type === 'text') {
-      layerTextInput.value = active.text;
-      layerFontSelect.value = active.fontFamily;
-      layerTextColor.value = active.color;
-      btnTextBold.classList.toggle('active', Boolean(active.bold));
-      layerStrokeColor.value = active.strokeColor || '#ffffff';
-      layerStrokeWidth.value = active.strokeWidth || 0;
-      layerStrokeWidthVal.textContent = String(active.strokeWidth || 0);
+      const fSize = Math.round(active.fontSize || 100);
+      quickTextInput.value = active.text;
+      quickTextSize.value = fSize;
+      quickTextSizeVal.textContent = `${fSize}%`;
+      quickTextFont.value = active.fontFamily;
+      quickTextColor.value = active.color;
+      btnQuickTextBold.classList.toggle('active', Boolean(active.bold));
+      quickTextStrokeColor.value = active.strokeColor || '#ffffff';
+      quickTextStrokeWidth.value = active.strokeWidth || 0;
+      quickTextStrokeWidthVal.textContent = String(active.strokeWidth || 0);
     }
 
     btnLayerFlip.classList.toggle('active', Boolean(active.flipH));
@@ -278,20 +361,93 @@
     layerOpacityVal.textContent = `${layerOpacity.value}%`;
   }
 
-  function selectProduct(id) {
-    const spec = products.catalog[id];
-    if (!spec) return;
-    state.productId = id;
-    state.color = spec.defaultColor;
+  function updateBoardTitle() {
+    const spec = getSpec();
+    if (spec.hasBackCover) {
+      const sideLabel = state.coverSide === 'back' ? 'Contra capa' : 'Capa';
+      artBoardTitle.textContent = `${sideLabel}: ${spec.artWidthMm} × ${spec.artHeightMm} mm`;
+    } else {
+      artBoardTitle.textContent = `Área plana: ${spec.artWidthMm} × ${spec.artHeightMm} mm`;
+    }
+  }
 
-    renderProductPills();
+  function syncCoverSideUi() {
+    document.querySelectorAll('#coverSideControl .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.side === state.coverSide);
+    });
+  }
+
+  function setCoverSide(side) {
+    const spec = getSpec();
+    if (!spec.hasBackCover) return;
+    const target = side === 'back' ? 'back' : 'front';
+    state.coverSide = target;
+    artCanvas.setSide(target);
+    syncCoverSideUi();
+    updateBoardTitle();
+
+    if (target === 'back' && !artCanvas.hasBackContent()) {
+      window.NVArtCanvas.generateBackSampleImage(spec, (img, name) => {
+        artCanvas.setImage(img, name);
+        renderLayersUi();
+        updateDpiUi();
+        syncArtBgUi();
+      });
+    } else {
+      renderLayersUi();
+      updateDpiUi();
+      syncArtBgUi();
+    }
+
+    const camPos = target === 'back'
+      ? [-spec.cameraPos[0], spec.cameraPos[1], -spec.cameraPos[2]]
+      : spec.cameraPos;
+    scene.resetCamera(camPos, spec.cameraTarget);
+  }
+
+  function getEffectiveBaseColor(spec) {
+    if (spec.geometry && spec.geometry.glass) return 'transparent';
+    if (spec.forceColoredInterior) return '#ffffff';
+    return state.color;
+  }
+
+  function selectMugModel(modelId) {
+    const base = products.catalog.caneca;
+    if (!base.models || !base.models[modelId]) return;
+    state.mugModel = modelId;
+    const spec = getSpec();
+    if (spec.id === 'caneca' && state.productId !== 'caneca') {
+      state.productId = 'caneca';
+    }
+
     renderProductOptions();
-    artCanvas.setProductSpec(spec, state.color);
-    artBoardTitle.textContent = `Área plana: ${spec.artWidthMm} × ${spec.artHeightMm} mm`;
+    artCanvas.setProductSpec(spec, getEffectiveBaseColor(spec));
+    updateBoardTitle();
     artEditor2D.updateAspect();
     rebuildModel(true);
     renderLayersUi();
     updateDpiUi();
+  }
+
+  function selectProduct(id) {
+    const rawSpec = products.catalog[id];
+    if (!rawSpec) return;
+    state.productId = id;
+    state.color = rawSpec.defaultColor;
+    state.coverSide = 'front';
+    artCanvas.setSide('front');
+    syncCoverSideUi();
+
+    const spec = getSpec();
+    renderProductPills();
+    renderProductOptions();
+    artCanvas.setProductSpec(spec, getEffectiveBaseColor(spec));
+    updateBoardTitle();
+    artEditor2D.updateAspect();
+    rebuildModel(true);
+    renderLayersUi();
+    updateDpiUi();
+    syncArtBgUi();
   }
 
   // Abas
@@ -333,9 +489,84 @@
     renderLayersUi();
   });
 
+  // Botão + Foto junto do quadro
+  btnBoardAddPhoto.addEventListener('click', () => artInput.click());
+
+  // Alternância Capa / Contra capa
+  document.querySelectorAll('#coverSideControl .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setCoverSide(btn.dataset.side));
+  });
+
+  // Alternância Fria / Quente (Caneca Mágica)
+  document.querySelectorAll('#mugMagicControl .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#mugMagicControl .seg-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.magicState = btn.dataset.magic;
+      if (scene.currentProduct && typeof scene.currentProduct.setMagicState === 'function') {
+        scene.currentProduct.setMagicState(state.magicState);
+      } else {
+        rebuildModel(false);
+      }
+    });
+  });
+
+  // Controles rápidos de texto logo abaixo do quadro
+  quickTextInput.addEventListener('input', () => {
+    artCanvas.updateActiveLayer({ text: quickTextInput.value });
+    renderLayersUi();
+  });
+  quickTextSize.addEventListener('input', () => {
+    const nextSize = Number(quickTextSize.value);
+    quickTextSizeVal.textContent = `${nextSize}%`;
+    artCanvas.updateActiveLayer({ fontSize: nextSize });
+  });
+  btnQuickTextMinus.addEventListener('click', () => {
+    const a = artCanvas.getActiveLayer();
+    if (!a || a.type !== 'text') return;
+    const nextSize = Math.max(30, Math.round((a.fontSize || 100) - 10));
+    artCanvas.updateActiveLayer({ fontSize: nextSize });
+    renderLayersUi();
+  });
+  btnQuickTextPlus.addEventListener('click', () => {
+    const a = artCanvas.getActiveLayer();
+    if (!a || a.type !== 'text') return;
+    const nextSize = Math.min(300, Math.round((a.fontSize || 100) + 10));
+    artCanvas.updateActiveLayer({ fontSize: nextSize });
+    renderLayersUi();
+  });
+  quickTextFont.addEventListener('change', () => {
+    artCanvas.updateActiveLayer({ fontFamily: quickTextFont.value });
+  });
+  quickTextColor.addEventListener('input', () => {
+    artCanvas.updateActiveLayer({ color: quickTextColor.value });
+  });
+  btnQuickTextBold.addEventListener('click', () => {
+    const a = artCanvas.getActiveLayer();
+    if (!a) return;
+    artCanvas.updateActiveLayer({ bold: !a.bold });
+    renderLayersUi();
+  });
+  quickTextStrokeColor.addEventListener('input', () => {
+    artCanvas.updateActiveLayer({ strokeColor: quickTextStrokeColor.value });
+  });
+  quickTextStrokeWidth.addEventListener('input', () => {
+    quickTextStrokeWidthVal.textContent = quickTextStrokeWidth.value;
+    artCanvas.updateActiveLayer({ strokeWidth: Number(quickTextStrokeWidth.value) });
+  });
+
   // Arte de exemplo
   btnSampleArt.addEventListener('click', () => {
-    window.NVArtCanvas.generateSampleImage(getSpec(), (img, name) => {
+    const spec = getSpec();
+    if (spec.hasBackCover && state.coverSide === 'back') {
+      window.NVArtCanvas.generateBackSampleImage(spec, (img, name) => {
+        artCanvas.setImage(img, name);
+        renderLayersUi();
+        updateDpiUi();
+      });
+      return;
+    }
+    window.NVArtCanvas.generateSampleImage(spec, (img, name) => {
       artCanvas.setImage(img, name);
       renderLayersUi();
       updateDpiUi();
@@ -524,7 +755,10 @@
 
   btnResetCamera.addEventListener('click', () => {
     const spec = getSpec();
-    scene.resetCamera(spec.cameraPos, spec.cameraTarget);
+    const camPos = spec.hasBackCover && state.coverSide === 'back'
+      ? [-spec.cameraPos[0], spec.cameraPos[1], -spec.cameraPos[2]]
+      : spec.cameraPos;
+    scene.resetCamera(camPos, spec.cameraTarget);
   });
 
   // Modo de toque: Girar produto vs Mover arte
@@ -682,6 +916,13 @@
     artCanvas,
     artEditor2D,
     selectProduct,
+    selectMugModel,
+    setCoverSide,
+    setMagicState: (m) => {
+      const btn = document.querySelector(`#mugMagicControl .seg-btn[data-magic="${m}"]`);
+      if (btn) btn.click();
+    },
+    getState: () => ({ ...state }),
     setInteractionMode,
     refreshUi: () => { renderLayersUi(); updateDpiUi(); syncArtBgUi(); },
     setBackground: (bg) => {

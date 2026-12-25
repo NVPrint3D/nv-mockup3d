@@ -32,6 +32,7 @@ window.NV_BUILDERS = window.NV_BUILDERS || {};
     const s = productSpec.specs;
     const coverColorHex = (options && options.color) || productSpec.defaultColor;
     const binding = (options && options.binding) || 'spiral';
+    const backArtTexture = (options && options.backArtTexture) || null;
 
     const coverW = s.coverW;
     const coverH = s.coverH;
@@ -51,9 +52,32 @@ window.NV_BUILDERS = window.NV_BUILDERS || {};
     });
     disposables.push(backCoverMat);
 
-    // Contracapa
+    // Contracapa (face -Z recebe a arte de trás quando disponível)
     const backGeo = new THREE.BoxGeometry(coverW, coverH, coverT);
-    const backMesh = new THREE.Mesh(backGeo, backCoverMat);
+    let backMeshMaterial = backCoverMat;
+    let backArtMat = null;
+    if (backArtTexture) {
+      backArtTexture.wrapS = THREE.ClampToEdgeWrapping;
+      backArtTexture.wrapT = THREE.ClampToEdgeWrapping;
+      backArtTexture.offset.set(0, 0);
+      backArtTexture.repeat.set(1, 1);
+      backArtMat = new THREE.MeshStandardMaterial({
+        map: backArtTexture,
+        roughness: 0.84,
+        metalness: 0.0,
+        envMapIntensity: 0.22
+      });
+      disposables.push(backArtMat);
+      backMeshMaterial = [
+        backCoverMat,
+        backCoverMat,
+        backCoverMat,
+        backCoverMat,
+        backCoverMat,
+        backArtMat
+      ];
+    }
+    const backMesh = new THREE.Mesh(backGeo, backMeshMaterial);
     backMesh.position.set(0, centerY, -totalT * 0.5 + coverT * 0.5);
     backMesh.castShadow = true;
     backMesh.receiveShadow = true;
@@ -76,6 +100,11 @@ window.NV_BUILDERS = window.NV_BUILDERS || {};
     disposables.push(pagesTex, pagesMat, pagesGeo);
 
     // Capa frontal (faces laterais/traseira na cor da capa, face frontal +Z com a arte em papel fosco)
+    artTexture.wrapS = THREE.ClampToEdgeWrapping;
+    artTexture.wrapT = THREE.ClampToEdgeWrapping;
+    artTexture.offset.set(0, 0);
+    artTexture.repeat.set(1, 1);
+
     const frontArtMat = new THREE.MeshStandardMaterial({
       map: artTexture,
       roughness: 0.84,
@@ -170,6 +199,7 @@ window.NV_BUILDERS = window.NV_BUILDERS || {};
     return {
       group,
       artMaterial: frontArtMat,
+      backArtMaterial: backArtMat,
       dispose() {
         disposables.forEach((d) => d.dispose && d.dispose());
       }

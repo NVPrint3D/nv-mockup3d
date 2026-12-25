@@ -877,6 +877,106 @@ input[type="range"] {
   to { transform: rotate(360deg); }
 }
 
+/* Melhoria 3: Chips de modelos de caneca */
+.model-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.model-chip {
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  min-height: 38px;
+  transition: all 0.15s ease;
+}
+
+.model-chip.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.15);
+}
+
+/* Melhoria 4: + Foto no quadro, texto rápido logo abaixo do quadro e Capa/Contra capa */
+.art-board-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.mini-btn.photo-btn {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: rgba(29, 78, 216, 0.35);
+  font-weight: 700;
+}
+
+.cover-side-bar {
+  margin-bottom: 2px;
+}
+
+.quick-text-bar {
+  background: var(--surface-soft);
+  border: 1.5px solid rgba(29, 78, 216, 0.25);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-size-group {
+  gap: 4px;
+}
+
+.size-badge {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.size-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-btn {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.step-btn:active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.big-range {
+  height: 34px !important;
+}
+
 .hidden {
   display: none !important;
 }

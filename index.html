@@ -95,14 +95,81 @@
               <strong>Atenção:</strong> <span id="artWarningText"></span>
             </div>
 
+            <!-- Alternância Capa / Contra capa (Agenda e Caderneta) -->
+            <div class="cover-side-bar hidden" id="coverSideBar">
+              <div class="segmented-control" id="coverSideControl">
+                <button type="button" class="seg-btn active" data-side="front">Capa (Frente)</button>
+                <button type="button" class="seg-btn" data-side="back">Contra capa (Verso)</button>
+              </div>
+            </div>
+
             <!-- Quadro plano 2D da área de impressão -->
             <div class="art-board-section" id="artBoardSection">
               <div class="art-board-header">
                 <span id="artBoardTitle">Área plana: 251 × 95 mm</span>
-                <button type="button" class="mini-btn active" id="btnToggleGrid">Grade</button>
+                <div class="art-board-actions">
+                  <button type="button" class="mini-btn photo-btn" id="btnBoardAddPhoto">+ Foto</button>
+                  <button type="button" class="mini-btn active" id="btnToggleGrid">Grade</button>
+                </div>
               </div>
               <div class="art-board-wrap" id="artBoardWrap">
                 <canvas id="artPreview2d"></canvas>
+              </div>
+            </div>
+
+            <!-- Controles fáceis de texto logo abaixo do quadro (visível quando texto selecionado) -->
+            <div class="quick-text-bar hidden" id="quickTextBar">
+              <div class="control-group">
+                <label class="group-label" for="quickTextInput">Texto selecionado</label>
+                <input type="text" id="quickTextInput" class="text-input" placeholder="Digite o texto..." maxlength="60" />
+              </div>
+
+              <div class="control-group quick-size-group">
+                <div class="slider-header">
+                  <label for="quickTextSize">Tamanho da letra</label>
+                  <span id="quickTextSizeVal" class="size-badge">100%</span>
+                </div>
+                <div class="size-slider-row">
+                  <button type="button" class="step-btn" id="btnQuickTextMinus" aria-label="Diminuir letra">−</button>
+                  <input type="range" id="quickTextSize" class="big-range" min="30" max="300" value="100" step="1" />
+                  <button type="button" class="step-btn" id="btnQuickTextPlus" aria-label="Aumentar letra">+</button>
+                </div>
+              </div>
+
+              <div class="control-grid-2">
+                <div class="control-group">
+                  <label class="group-label" for="quickTextFont">Fonte</label>
+                  <select id="quickTextFont" class="select-input">
+                    <option value="'Segoe UI', Roboto, Arial, sans-serif">Moderna (Sans)</option>
+                    <option value="Georgia, 'Times New Roman', serif">Clássica (Serif)</option>
+                    <option value="'Courier New', Consolas, monospace">Máquina (Mono)</option>
+                    <option value="Impact, 'Arial Black', sans-serif">Impacto</option>
+                    <option value="'Brush Script MT', 'Segoe Script', cursive">Manuscrita</option>
+                    <option value="'Arial Narrow', 'Roboto Condensed', sans-serif">Condensada</option>
+                  </select>
+                </div>
+
+                <div class="control-group">
+                  <label class="group-label">Cor e estilo</label>
+                  <div class="inline-style-row">
+                    <input type="color" id="quickTextColor" class="color-picker" value="#0f172a" title="Cor do texto" />
+                    <button type="button" class="mini-btn toggle-btn active" id="btnQuickTextBold">Negrito</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="control-grid-2">
+                <div class="control-group">
+                  <label class="group-label">Cor contorno</label>
+                  <input type="color" id="quickTextStrokeColor" class="color-picker" value="#ffffff" title="Cor do contorno" />
+                </div>
+                <div class="control-group">
+                  <div class="slider-header">
+                    <label for="quickTextStrokeWidth">Contorno</label>
+                    <span id="quickTextStrokeWidthVal">0</span>
+                  </div>
+                  <input type="range" id="quickTextStrokeWidth" min="0" max="12" value="0" step="1" />
+                </div>
               </div>
             </div>
 
@@ -259,7 +326,24 @@
 
           <!-- ABA PRODUTO -->
           <div class="tab-pane" id="tab-produto">
-            <div class="control-group">
+            <!-- Modelos da Caneca (Melhoria 3) -->
+            <div class="control-group" id="mugModelGroup">
+              <label class="group-label">Modelo da caneca</label>
+              <div class="model-chips-grid" id="mugModelGrid">
+                <!-- Preenchido via JS -->
+              </div>
+            </div>
+
+            <!-- Alternância Fria / Quente (Caneca Mágica) -->
+            <div class="control-group hidden" id="mugMagicGroup">
+              <label class="group-label">Efeito Mágica (Temperatura)</label>
+              <div class="segmented-control" id="mugMagicControl">
+                <button type="button" class="seg-btn active" data-magic="cold">Fria (preta)</button>
+                <button type="button" class="seg-btn" data-magic="hot">Quente (revela arte)</button>
+              </div>
+            </div>
+
+            <div class="control-group" id="productColorGroup">
               <label class="group-label">Cor do produto</label>
               <div class="color-swatches" id="colorSwatches">
                 <!-- Preenchido via JS -->
