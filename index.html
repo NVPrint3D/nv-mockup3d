@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NV Mockup 3D — Visualizador de Produtos Personalizados</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Barra superior limpa -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">NV</div>
+        <div class="brand-text">
+          <h1>NV Mockup 3D</h1>
+          <span class="brand-sub">NV Papelaria &amp; NVPrint3d</span>
+        </div>
+      </div>
+
+      <nav class="product-pills" id="productPills" aria-label="Escolher produto">
+        <!-- Preenchido via JS -->
+      </nav>
+    </header>
+
+    <!-- Área principal: Palco 3D + Painel de Controles -->
+    <main class="workspace">
+      <section class="stage-section" aria-label="Visualização 3D do produto">
+        <div id="stageWrapper" class="stage-wrapper bg-studio">
+          <canvas id="canvas3d"></canvas>
+
+          <!-- Selo discreto com medida real da área de arte -->
+          <div class="spec-badge" id="specBadge">
+            <span class="spec-dot"></span>
+            <span id="specText">Área de arte: 251 × 95 mm</span>
+          </div>
+
+          <!-- Dica de interação -->
+          <div class="orbit-hint" id="orbitHint">
+            Arraste para girar • Pinça/scroll para zoom
+          </div>
+
+          <!-- Barra de progresso para gravação de vídeo -->
+          <div class="recording-overlay hidden" id="recordingOverlay">
+            <div class="recording-card">
+              <div class="rec-spinner"></div>
+              <p id="recordingStatus">Gravando vídeo 360°...</p>
+              <div class="rec-bar"><div class="rec-bar-fill" id="recBarFill"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Painel de controles (mobile-first embaixo, desktop à direita) -->
+      <aside class="controls-panel" aria-label="Controles de personalização">
+        <div class="panel-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="arte" role="tab" aria-selected="true">Arte</button>
+          <button class="tab-btn" data-tab="produto" role="tab" aria-selected="false">Produto</button>
+          <button class="tab-btn" data-tab="fundo" role="tab" aria-selected="false">Fundo</button>
+          <button class="tab-btn" data-tab="baixar" role="tab" aria-selected="false">Baixar</button>
+        </div>
+
+        <div class="tab-body">
+          <!-- ABA ARTE -->
+          <div class="tab-pane active" id="tab-arte">
+            <div class="upload-row">
+              <label class="btn btn-primary btn-lg upload-label" for="artInput">
+                <span>Subir Arte (PNG / JPG)</span>
+              </label>
+              <input type="file" id="artInput" accept="image/png,image/jpeg,image/webp" hidden />
+              <button type="button" class="btn btn-secondary btn-lg" id="btnSampleArt">
+                Arte Exemplo
+              </button>
+            </div>
+
+            <div class="art-status hidden" id="artStatus">
+              <span id="artFileName">arte.png</span>
+              <span id="artDpiBadge" class="dpi-badge ok">300 DPI</span>
+            </div>
+
+            <div class="art-warning hidden" id="artWarning">
+              <strong>Atenção:</strong> <span id="artWarningText"></span>
+            </div>
+
+            <div class="control-group">
+              <div class="slider-header">
+                <label for="artScale">Tamanho da arte</label>
+                <span id="artScaleVal">100%</span>
+              </div>
+              <input type="range" id="artScale" min="30" max="200" value="100" step="1" />
+            </div>
+
+            <div class="control-grid-2">
+              <div class="control-group">
+                <div class="slider-header">
+                  <label for="artOffsetX">Posição H</label>
+                  <span id="artOffsetXVal">0%</span>
+                </div>
+                <input type="range" id="artOffsetX" min="-50" max="50" value="0" step="1" />
+              </div>
+
+              <div class="control-group">
+                <div class="slider-header">
+                  <label for="artOffsetY">Posição V</label>
+                  <span id="artOffsetYVal">0%</span>
+                </div>
+                <input type="range" id="artOffsetY" min="-50" max="50" value="0" step="1" />
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button type="button" class="btn btn-outline btn-md" id="btnCenterArt">
+                Centralizar Arte
+              </button>
+              <button type="button" class="btn btn-ghost btn-md" id="btnClearArt">
+                Limpar Arte
+              </button>
+            </div>
+          </div>
+
+          <!-- ABA PRODUTO -->
+          <div class="tab-pane" id="tab-produto">
+            <div class="control-group">
+              <label class="group-label">Cor do produto</label>
+              <div class="color-swatches" id="colorSwatches">
+                <!-- Preenchido via JS -->
+              </div>
+            </div>
+
+            <!-- Opção específica para Agenda / Caderneta -->
+            <div class="control-group hidden" id="bindingGroup">
+              <label class="group-label">Acabamento</label>
+              <div class="segmented-control" id="bindingControl">
+                <button type="button" class="seg-btn active" data-binding="spiral">Espiral (Wire-O)</button>
+                <button type="button" class="seg-btn" data-binding="sewn">Costura (Brochura)</button>
+              </div>
+            </div>
+
+            <!-- Opção específica para Caneca (interior/alça) -->
+            <div class="control-group" id="mugStyleGroup">
+              <label class="group-label">Interior e alça da caneca</label>
+              <div class="segmented-control" id="mugInteriorControl">
+                <button type="button" class="seg-btn active" data-interior="match">Igual ao corpo</button>
+                <button type="button" class="seg-btn" data-interior="white">Branco clássico</button>
+              </div>
+            </div>
+
+            <div class="info-box" id="productInfoBox">
+              <!-- Medida e dicas do produto -->
+            </div>
+          </div>
+
+          <!-- ABA FUNDO -->
+          <div class="tab-pane" id="tab-fundo">
+            <label class="group-label">Escolha o fundo ou cenário</label>
+            <div class="bg-grid" id="bgGrid">
+              <button type="button" class="bg-card active" data-bg="studio">
+                <span class="bg-preview bg-prev-studio"></span>
+                <span>Estúdio</span>
+              </button>
+              <button type="button" class="bg-card" data-bg="white">
+                <span class="bg-preview bg-prev-white"></span>
+                <span>Branco</span>
+              </button>
+              <button type="button" class="bg-card" data-bg="transparent">
+                <span class="bg-preview bg-prev-transparent"></span>
+                <span>Transparente</span>
+              </button>
+              <button type="button" class="bg-card" data-bg="wood">
+                <span class="bg-preview bg-prev-wood"></span>
+                <span>Mesa Madeira</span>
+              </button>
+              <button type="button" class="bg-card" data-bg="marble">
+                <span class="bg-preview bg-prev-marble"></span>
+                <span>Mármore</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ABA BAIXAR -->
+          <div class="tab-pane" id="tab-baixar">
+            <p class="export-desc">
+              Exporte no ângulo atual ou gere um vídeo curto girando 360° para enviar no WhatsApp do cliente.
+            </p>
+            <div class="export-buttons">
+              <button type="button" class="btn btn-primary btn-lg" id="btnExportPng">
+                Baixar Imagem PNG
+              </button>
+              <button type="button" class="btn btn-secondary btn-lg" id="btnExportVideo">
+                Baixar Vídeo 360° (WhatsApp)
+              </button>
+              <button type="button" class="btn btn-outline btn-md" id="btnResetCamera">
+                Resetar Ângulo da Câmera
+              </button>
+            </div>
+            <p class="export-note" id="exportNote"></p>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Three.js local (funciona 100% offline e com 1 clique via file://) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="vendor/RoomEnvironment.js"></script>
+
+  <!-- Módulos do app -->
+  <script src="js/products/registry.js"></script>
+  <script src="js/products/mug.js"></script>
+  <script src="js/products/notebook.js"></script>
+  <script src="js/products/bottle.js"></script>
+  <script src="js/products/tshirt.js"></script>
+  <script src="js/products/keychain.js"></script>
+  <script src="js/art-canvas.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
