@@ -297,8 +297,21 @@ window.NV_BUILDERS.caneca = function buildMug(artTexture, options) {
   );
   disposables.push(artGeo);
 
+  // Vista 3/4 clássica: arte centralizada de frente e alça visível na direita
+  const rotY = -0.22;
+  group.rotation.y = rotY;
+
+  // Alinhamento matemático: centro do quadro 2D (u = 0.5) coincide com o eixo frontal voltado à câmera
+  const camPos = modelSpec.cameraPos || [0.15, 0.60, 2.75];
+  const camTarget = modelSpec.cameraTarget || [0.06, 0.48, 0];
+  const camAngle = Math.atan2(camPos[0] - camTarget[0], camPos[2] - camTarget[2]);
+  let thetaFront = camAngle - rotY;
+  while (thetaFront < thetaStart) thetaFront += Math.PI * 2;
+  while (thetaFront >= thetaStart + Math.PI * 2) thetaFront -= Math.PI * 2;
+
+  const uFront = (thetaFront - thetaStart) / arcLength;
   artTexture.wrapS = THREE.RepeatWrapping;
-  artTexture.offset.x = -0.31;
+  artTexture.offset.x = 0.5 - uFront;
 
   const magicInitialOpacity = isMagic ? (opts.magicState === 'hot' ? 1.0 : 0.0) : 1.0;
 
@@ -318,9 +331,6 @@ window.NV_BUILDERS.caneca = function buildMug(artTexture, options) {
   const artMesh = new THREE.Mesh(artGeo, artMat);
   artMesh.position.y = isGlass ? baseY + 0.20 + artHeight * 0.5 : baseY + height * 0.5;
   group.add(artMesh);
-
-  // Vista 3/4 clássica: arte centralizada de frente e alça visível na direita
-  group.rotation.y = -0.22;
 
   let magicAnimFrame = null;
 
