@@ -1,5 +1,5 @@
 /**
- * Controlador principal da interface NV Mockup 3D.
+ * Controlador principal da interface NV Mockup 3D (com editor por camadas).
  */
 (function () {
   const products = window.NV_PRODUCTS;
@@ -23,6 +23,7 @@
   const productInfoBox = document.getElementById('productInfoBox');
 
   const artInput = document.getElementById('artInput');
+  const btnAddText = document.getElementById('btnAddText');
   const btnSampleArt = document.getElementById('btnSampleArt');
   const artStatus = document.getElementById('artStatus');
   const artFileName = document.getElementById('artFileName');
@@ -30,12 +31,43 @@
   const artWarning = document.getElementById('artWarning');
   const artWarningText = document.getElementById('artWarningText');
 
+  const layersBar = document.getElementById('layersBar');
+  const layersList = document.getElementById('layersList');
+  const layerEditor = document.getElementById('layerEditor');
+  const fitModesGroup = document.getElementById('fitModesGroup');
+  const textEditorBox = document.getElementById('textEditorBox');
+
+  const btnLayerUp = document.getElementById('btnLayerUp');
+  const btnLayerDown = document.getElementById('btnLayerDown');
+  const btnLayerFlip = document.getElementById('btnLayerFlip');
+  const btnLayerDup = document.getElementById('btnLayerDup');
+  const btnLayerDel = document.getElementById('btnLayerDel');
+
+  const layerTextInput = document.getElementById('layerTextInput');
+  const layerFontSelect = document.getElementById('layerFontSelect');
+  const layerTextColor = document.getElementById('layerTextColor');
+  const btnTextBold = document.getElementById('btnTextBold');
+  const layerStrokeColor = document.getElementById('layerStrokeColor');
+  const layerStrokeWidth = document.getElementById('layerStrokeWidth');
+  const layerStrokeWidthVal = document.getElementById('layerStrokeWidthVal');
+
   const artScale = document.getElementById('artScale');
   const artOffsetX = document.getElementById('artOffsetX');
   const artOffsetY = document.getElementById('artOffsetY');
+  const layerRotate = document.getElementById('layerRotate');
+  const layerOpacity = document.getElementById('layerOpacity');
   const artScaleVal = document.getElementById('artScaleVal');
   const artOffsetXVal = document.getElementById('artOffsetXVal');
   const artOffsetYVal = document.getElementById('artOffsetYVal');
+  const layerRotateVal = document.getElementById('layerRotateVal');
+  const layerOpacityVal = document.getElementById('layerOpacityVal');
+
+  const artBgPickers = document.getElementById('artBgPickers');
+  const artBgColor1 = document.getElementById('artBgColor1');
+  const artBgColor2 = document.getElementById('artBgColor2');
+  const artBgColor2Wrap = document.getElementById('artBgColor2Wrap');
+  const btnArtBgDir = document.getElementById('btnArtBgDir');
+
   const btnCenterArt = document.getElementById('btnCenterArt');
   const btnClearArt = document.getElementById('btnClearArt');
 
@@ -77,7 +109,6 @@
     specText.textContent = `Área de arte: ${spec.artWidthMm} × ${spec.artHeightMm} mm`;
     productInfoBox.textContent = spec.infoText;
 
-    // Cores
     colorSwatches.innerHTML = '';
     spec.colors.forEach((c) => {
       const btn = document.createElement('button');
@@ -126,7 +157,8 @@
     }
 
     artStatus.classList.remove('hidden');
-    artFileName.textContent = artCanvas.fileName;
+    const imgCount = artCanvas.layers.filter((l) => l.type === 'image').length;
+    artFileName.textContent = imgCount > 1 ? `${imgCount} imagens na arte` : (artCanvas.layers.find((l) => l.type === 'image')?.name || 'arte.png');
     artDpiBadge.textContent = `${report.dpi} DPI`;
     artDpiBadge.className = `dpi-badge ${report.status}`;
 
@@ -143,13 +175,85 @@
     }
   }
 
-  function syncSlidersFromArt() {
-    artScale.value = Math.round(artCanvas.scale * 100);
-    artOffsetX.value = Math.round(artCanvas.offsetX * 100);
-    artOffsetY.value = Math.round(artCanvas.offsetY * 100);
+  function renderLayersUi() {
+    const layers = artCanvas.layers;
+    if (layers.length === 0) {
+      layersBar.classList.add('hidden');
+      layerEditor.classList.add('hidden');
+      return;
+    }
+
+    layersBar.classList.remove('hidden');
+    layersList.innerHTML = '';
+
+    // Exibe do topo para baixo ou em ordem intuitiva
+    layers.forEach((l) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `layer-chip${l.id === artCanvas.activeLayerId ? ' active' : ''}`;
+
+      if (l.type === 'image' && l.image) {
+        const img = document.createElement('img');
+        img.className = 'layer-thumb';
+        img.src = l.image.src;
+        img.alt = '';
+        chip.appendChild(img);
+      } else {
+        const badge = document.createElement('span');
+        badge.className = 'layer-thumb';
+        badge.textContent = 'T';
+        chip.appendChild(badge);
+      }
+
+      const label = document.createElement('span');
+      label.textContent = l.name.length > 14 ? `${l.name.slice(0, 12)}…` : l.name;
+      chip.appendChild(label);
+
+      chip.addEventListener('click', () => {
+        artCanvas.setActiveLayer(l.id);
+        renderLayersUi();
+        updateDpiUi();
+      });
+
+      layersList.appendChild(chip);
+    });
+
+    const active = artCanvas.getActiveLayer();
+    if (!active) {
+      layerEditor.classList.add('hidden');
+      return;
+    }
+
+    layerEditor.classList.remove('hidden');
+    fitModesGroup.classList.toggle('hidden', active.type !== 'image');
+    textEditorBox.classList.toggle('hidden', active.type !== 'text');
+
+    if (active.type === 'image') {
+      document.querySelectorAll('#fitModesGrid .fit-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.fit === (active.fitMode || 'contain'));
+      });
+    } else if (active.type === 'text') {
+      layerTextInput.value = active.text;
+      layerFontSelect.value = active.fontFamily;
+      layerTextColor.value = active.color;
+      btnTextBold.classList.toggle('active', Boolean(active.bold));
+      layerStrokeColor.value = active.strokeColor || '#ffffff';
+      layerStrokeWidth.value = active.strokeWidth || 0;
+      layerStrokeWidthVal.textContent = String(active.strokeWidth || 0);
+    }
+
+    btnLayerFlip.classList.toggle('active', Boolean(active.flipH));
+    artScale.value = Math.round((active.scale || 1) * 100);
+    artOffsetX.value = Math.round((active.offsetX || 0) * 100);
+    artOffsetY.value = Math.round((active.offsetY || 0) * 100);
+    layerRotate.value = Math.round(active.rotation || 0);
+    layerOpacity.value = Math.round((active.opacity !== undefined ? active.opacity : 1) * 100);
+
     artScaleVal.textContent = `${artScale.value}%`;
     artOffsetXVal.textContent = `${artOffsetX.value}%`;
     artOffsetYVal.textContent = `${artOffsetY.value}%`;
+    layerRotateVal.textContent = `${layerRotate.value}°`;
+    layerOpacityVal.textContent = `${layerOpacity.value}%`;
   }
 
   function selectProduct(id) {
@@ -162,6 +266,7 @@
     renderProductOptions();
     artCanvas.setProductSpec(spec, state.color);
     rebuildModel(true);
+    renderLayersUi();
     updateDpiUi();
   }
 
@@ -179,7 +284,7 @@
     });
   });
 
-  // Upload de arte
+  // Adicionar imagem como nova camada
   artInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -188,9 +293,8 @@
     reader.onload = (ev) => {
       const img = new Image();
       img.onload = () => {
-        artCanvas.center();
-        artCanvas.setImage(img, file.name);
-        syncSlidersFromArt();
+        artCanvas.addImageLayer(img, file.name, false);
+        renderLayersUi();
         updateDpiUi();
       };
       img.src = ev.target.result;
@@ -199,42 +303,132 @@
     artInput.value = '';
   });
 
+  // Adicionar camada de texto
+  btnAddText.addEventListener('click', () => {
+    artCanvas.addTextLayer({ text: 'Seu Texto', color: '#0f172a' });
+    renderLayersUi();
+  });
+
   // Arte de exemplo
   btnSampleArt.addEventListener('click', () => {
     window.NVArtCanvas.generateSampleImage(getSpec(), (img, name) => {
-      artCanvas.center();
       artCanvas.setImage(img, name);
-      syncSlidersFromArt();
+      renderLayersUi();
       updateDpiUi();
     });
   });
 
-  // Sliders de tamanho e posição
+  // Ações de camada
+  btnLayerUp.addEventListener('click', () => { artCanvas.moveActiveLayer(1); renderLayersUi(); });
+  btnLayerDown.addEventListener('click', () => { artCanvas.moveActiveLayer(-1); renderLayersUi(); });
+  btnLayerFlip.addEventListener('click', () => {
+    const a = artCanvas.getActiveLayer();
+    if (!a) return;
+    artCanvas.updateActiveLayer({ flipH: !a.flipH });
+    renderLayersUi();
+  });
+  btnLayerDup.addEventListener('click', () => { artCanvas.duplicateActiveLayer(); renderLayersUi(); updateDpiUi(); });
+  btnLayerDel.addEventListener('click', () => { artCanvas.deleteActiveLayer(); renderLayersUi(); updateDpiUi(); });
+
+  // Modos de encaixe da imagem
+  document.querySelectorAll('#fitModesGrid .fit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      artCanvas.updateActiveLayer({ fitMode: btn.dataset.fit });
+      renderLayersUi();
+      updateDpiUi();
+    });
+  });
+
+  // Controles de texto
+  layerTextInput.addEventListener('input', () => {
+    artCanvas.updateActiveLayer({ text: layerTextInput.value });
+    renderLayersUi();
+  });
+  layerFontSelect.addEventListener('change', () => {
+    artCanvas.updateActiveLayer({ fontFamily: layerFontSelect.value });
+  });
+  layerTextColor.addEventListener('input', () => {
+    artCanvas.updateActiveLayer({ color: layerTextColor.value });
+  });
+  btnTextBold.addEventListener('click', () => {
+    const a = artCanvas.getActiveLayer();
+    if (!a) return;
+    artCanvas.updateActiveLayer({ bold: !a.bold });
+    renderLayersUi();
+  });
+  layerStrokeColor.addEventListener('input', () => {
+    artCanvas.updateActiveLayer({ strokeColor: layerStrokeColor.value });
+  });
+  layerStrokeWidth.addEventListener('input', () => {
+    layerStrokeWidthVal.textContent = layerStrokeWidth.value;
+    artCanvas.updateActiveLayer({ strokeWidth: Number(layerStrokeWidth.value) });
+  });
+
+  // Sliders da camada ativa
   artScale.addEventListener('input', () => {
     artScaleVal.textContent = `${artScale.value}%`;
-    artCanvas.setTransform({ scale: Number(artScale.value) / 100 });
+    artCanvas.updateActiveLayer({ scale: Number(artScale.value) / 100 });
     updateDpiUi();
   });
-
   artOffsetX.addEventListener('input', () => {
     artOffsetXVal.textContent = `${artOffsetX.value}%`;
-    artCanvas.setTransform({ offsetX: Number(artOffsetX.value) / 100 });
+    artCanvas.updateActiveLayer({ offsetX: Number(artOffsetX.value) / 100 });
   });
-
   artOffsetY.addEventListener('input', () => {
     artOffsetYVal.textContent = `${artOffsetY.value}%`;
-    artCanvas.setTransform({ offsetY: Number(artOffsetY.value) / 100 });
+    artCanvas.updateActiveLayer({ offsetY: Number(artOffsetY.value) / 100 });
+  });
+  layerRotate.addEventListener('input', () => {
+    layerRotateVal.textContent = `${layerRotate.value}°`;
+    artCanvas.updateActiveLayer({ rotation: Number(layerRotate.value) });
+  });
+  layerOpacity.addEventListener('input', () => {
+    layerOpacityVal.textContent = `${layerOpacity.value}%`;
+    artCanvas.updateActiveLayer({ opacity: Number(layerOpacity.value) / 100 });
   });
 
   btnCenterArt.addEventListener('click', () => {
-    artCanvas.center();
-    syncSlidersFromArt();
+    artCanvas.centerActiveLayer();
+    renderLayersUi();
     updateDpiUi();
   });
 
   btnClearArt.addEventListener('click', () => {
-    artCanvas.clearImage();
+    artCanvas.clearAll();
+    renderLayersUi();
     updateDpiUi();
+  });
+
+  // Fundo da área de arte
+  function syncArtBgUi() {
+    document.querySelectorAll('#artBgModeControl .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.artbg === artCanvas.bg.mode);
+    });
+    artBgPickers.classList.toggle('hidden', artCanvas.bg.mode === 'none');
+    artBgColor2Wrap.classList.toggle('hidden', artCanvas.bg.mode !== 'gradient');
+    btnArtBgDir.classList.toggle('hidden', artCanvas.bg.mode !== 'gradient');
+    btnArtBgDir.textContent = artCanvas.bg.dir === 'horizontal' ? 'Horizontal' : 'Vertical';
+  }
+
+  document.querySelectorAll('#artBgModeControl .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      artCanvas.setArtBackground({ mode: btn.dataset.artbg });
+      syncArtBgUi();
+    });
+  });
+
+  document.querySelectorAll('#artBgPalette .mini-swatch').forEach((sw) => {
+    sw.addEventListener('click', () => {
+      artBgColor1.value = sw.dataset.c;
+      artCanvas.setArtBackground({ color1: sw.dataset.c });
+    });
+  });
+
+  artBgColor1.addEventListener('input', () => artCanvas.setArtBackground({ color1: artBgColor1.value }));
+  artBgColor2.addEventListener('input', () => artCanvas.setArtBackground({ color2: artBgColor2.value }));
+  btnArtBgDir.addEventListener('click', () => {
+    artCanvas.setArtBackground({ dir: artCanvas.bg.dir === 'vertical' ? 'horizontal' : 'vertical' });
+    syncArtBgUi();
   });
 
   // Acabamento da agenda/caderneta
@@ -257,7 +451,7 @@
     });
   });
 
-  // Fundos
+  // Fundos do palco
   document.querySelectorAll('#bgGrid .bg-card').forEach((card) => {
     card.addEventListener('click', () => {
       document.querySelectorAll('#bgGrid .bg-card').forEach((c) => c.classList.remove('active'));
@@ -309,16 +503,19 @@
     scene.resetCamera(spec.cameraPos, spec.cameraTarget);
   });
 
-  // Inicialização com produto padrão + arte de exemplo
+  // Inicialização
   selectProduct(state.productId);
   window.NVArtCanvas.generateSampleImage(getSpec(), (img, name) => {
     artCanvas.setImage(img, name);
+    renderLayersUi();
     updateDpiUi();
   });
 
-  // Expõe API simples para testes automatizados
+  // API para testes automatizados
   window.__NV_APP__ = {
+    artCanvas,
     selectProduct,
+    refreshUi: () => { renderLayersUi(); updateDpiUi(); syncArtBgUi(); },
     setBackground: (bg) => {
       const card = document.querySelector(`#bgGrid .bg-card[data-bg="${bg}"]`);
       if (card) card.click();
@@ -330,9 +527,8 @@
     applySampleArt: () => {
       return new Promise((resolve) => {
         window.NVArtCanvas.generateSampleImage(getSpec(), (img, name) => {
-          artCanvas.center();
           artCanvas.setImage(img, name);
-          syncSlidersFromArt();
+          renderLayersUi();
           updateDpiUi();
           resolve(true);
         });

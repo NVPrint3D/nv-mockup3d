@@ -63,13 +63,16 @@
         <div class="tab-body">
           <!-- ABA ARTE -->
           <div class="tab-pane active" id="tab-arte">
-            <div class="upload-row">
-              <label class="btn btn-primary btn-lg upload-label" for="artInput">
-                <span>Subir Arte (PNG / JPG)</span>
+            <div class="upload-row-3">
+              <label class="btn btn-primary btn-md upload-label" for="artInput">
+                <span>+ Imagem</span>
               </label>
               <input type="file" id="artInput" accept="image/png,image/jpeg,image/webp" hidden />
-              <button type="button" class="btn btn-secondary btn-lg" id="btnSampleArt">
-                Arte Exemplo
+              <button type="button" class="btn btn-secondary btn-md" id="btnAddText">
+                + Texto
+              </button>
+              <button type="button" class="btn btn-outline btn-md" id="btnSampleArt">
+                Exemplo
               </button>
             </div>
 
@@ -82,35 +85,150 @@
               <strong>Atenção:</strong> <span id="artWarningText"></span>
             </div>
 
-            <div class="control-group">
-              <div class="slider-header">
-                <label for="artScale">Tamanho da arte</label>
-                <span id="artScaleVal">100%</span>
-              </div>
-              <input type="range" id="artScale" min="30" max="200" value="100" step="1" />
+            <!-- Lista de camadas -->
+            <div class="layers-bar hidden" id="layersBar">
+              <div class="layers-list" id="layersList"></div>
             </div>
 
-            <div class="control-grid-2">
-              <div class="control-group">
-                <div class="slider-header">
-                  <label for="artOffsetX">Posição H</label>
-                  <span id="artOffsetXVal">0%</span>
-                </div>
-                <input type="range" id="artOffsetX" min="-50" max="50" value="0" step="1" />
+            <!-- Controles da camada ativa -->
+            <div class="layer-editor hidden" id="layerEditor">
+              <div class="layer-actions-row">
+                <button type="button" class="mini-btn" id="btnLayerUp" title="Trazer para frente">Frente</button>
+                <button type="button" class="mini-btn" id="btnLayerDown" title="Enviar para trás">Trás</button>
+                <button type="button" class="mini-btn" id="btnLayerFlip" title="Espelhar horizontal">Espelhar</button>
+                <button type="button" class="mini-btn" id="btnLayerDup" title="Duplicar camada">Duplicar</button>
+                <button type="button" class="mini-btn danger" id="btnLayerDel" title="Excluir camada">Excluir</button>
               </div>
 
+              <!-- Modos de encaixe (somente para camada de imagem) -->
+              <div class="control-group hidden" id="fitModesGroup">
+                <label class="group-label">Encaixe da imagem</label>
+                <div class="fit-modes-grid" id="fitModesGrid">
+                  <button type="button" class="fit-btn active" data-fit="contain">Ajustar</button>
+                  <button type="button" class="fit-btn" data-fit="cover">Preencher</button>
+                  <button type="button" class="fit-btn" data-fit="stretch">Esticar</button>
+                  <button type="button" class="fit-btn" data-fit="tile">Repetir</button>
+                </div>
+              </div>
+
+              <!-- Controles de texto (somente para camada de texto) -->
+              <div class="text-editor-box hidden" id="textEditorBox">
+                <div class="control-group">
+                  <label class="group-label" for="layerTextInput">Texto</label>
+                  <input type="text" id="layerTextInput" class="text-input" placeholder="Digite o texto..." maxlength="60" />
+                </div>
+
+                <div class="control-grid-2">
+                  <div class="control-group">
+                    <label class="group-label" for="layerFontSelect">Fonte</label>
+                    <select id="layerFontSelect" class="select-input">
+                      <option value="'Segoe UI', Roboto, Arial, sans-serif">Moderna (Sans)</option>
+                      <option value="Georgia, 'Times New Roman', serif">Clássica (Serif)</option>
+                      <option value="'Courier New', Consolas, monospace">Máquina (Mono)</option>
+                      <option value="Impact, 'Arial Black', sans-serif">Impacto</option>
+                      <option value="'Brush Script MT', 'Segoe Script', cursive">Manuscrita</option>
+                      <option value="'Arial Narrow', 'Roboto Condensed', sans-serif">Condensada</option>
+                    </select>
+                  </div>
+
+                  <div class="control-group">
+                    <label class="group-label">Cor e estilo</label>
+                    <div class="inline-style-row">
+                      <input type="color" id="layerTextColor" class="color-picker" value="#0f172a" title="Cor do texto" />
+                      <button type="button" class="mini-btn toggle-btn active" id="btnTextBold">Negrito</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="control-grid-2">
+                  <div class="control-group">
+                    <label class="group-label">Cor contorno</label>
+                    <input type="color" id="layerStrokeColor" class="color-picker" value="#ffffff" title="Cor do contorno" />
+                  </div>
+                  <div class="control-group">
+                    <div class="slider-header">
+                      <label for="layerStrokeWidth">Contorno</label>
+                      <span id="layerStrokeWidthVal">0</span>
+                    </div>
+                    <input type="range" id="layerStrokeWidth" min="0" max="12" value="0" step="1" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Transformações comuns da camada -->
               <div class="control-group">
                 <div class="slider-header">
-                  <label for="artOffsetY">Posição V</label>
-                  <span id="artOffsetYVal">0%</span>
+                  <label for="artScale">Tamanho</label>
+                  <span id="artScaleVal">100%</span>
                 </div>
-                <input type="range" id="artOffsetY" min="-50" max="50" value="0" step="1" />
+                <input type="range" id="artScale" min="20" max="220" value="100" step="1" />
+              </div>
+
+              <div class="control-grid-2">
+                <div class="control-group">
+                  <div class="slider-header">
+                    <label for="artOffsetX">Posição H</label>
+                    <span id="artOffsetXVal">0%</span>
+                  </div>
+                  <input type="range" id="artOffsetX" min="-50" max="50" value="0" step="1" />
+                </div>
+
+                <div class="control-group">
+                  <div class="slider-header">
+                    <label for="artOffsetY">Posição V</label>
+                    <span id="artOffsetYVal">0%</span>
+                  </div>
+                  <input type="range" id="artOffsetY" min="-50" max="50" value="0" step="1" />
+                </div>
+              </div>
+
+              <div class="control-grid-2">
+                <div class="control-group">
+                  <div class="slider-header">
+                    <label for="layerRotate">Girar</label>
+                    <span id="layerRotateVal">0°</span>
+                  </div>
+                  <input type="range" id="layerRotate" min="-180" max="180" value="0" step="1" />
+                </div>
+
+                <div class="control-group">
+                  <div class="slider-header">
+                    <label for="layerOpacity">Opacidade</label>
+                    <span id="layerOpacityVal">100%</span>
+                  </div>
+                  <input type="range" id="layerOpacity" min="10" max="100" value="100" step="1" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Fundo da área de arte -->
+            <div class="art-bg-section">
+              <label class="group-label">Fundo da estampa</label>
+              <div class="segmented-control-3" id="artBgModeControl">
+                <button type="button" class="seg-btn active" data-artbg="none">Sem fundo</button>
+                <button type="button" class="seg-btn" data-artbg="solid">Cor sólida</button>
+                <button type="button" class="seg-btn" data-artbg="gradient">Degradê</button>
+              </div>
+              <div class="art-bg-pickers hidden" id="artBgPickers">
+                <div class="palette-mini" id="artBgPalette">
+                  <button type="button" class="mini-swatch" data-c="#ffffff" style="background:#ffffff" title="Branco"></button>
+                  <button type="button" class="mini-swatch" data-c="#111318" style="background:#111318" title="Preto"></button>
+                  <button type="button" class="mini-swatch" data-c="#1d4ed8" style="background:#1d4ed8" title="Azul"></button>
+                  <button type="button" class="mini-swatch" data-c="#fbcfe8" style="background:#fbcfe8" title="Rosa"></button>
+                  <button type="button" class="mini-swatch" data-c="#fef3c7" style="background:#fef3c7" title="Creme"></button>
+                  <button type="button" class="mini-swatch" data-c="#0f766e" style="background:#0f766e" title="Verde"></button>
+                </div>
+                <div class="bg-color-inputs">
+                  <label class="color-label">Cor 1 <input type="color" id="artBgColor1" class="color-picker" value="#ffffff" /></label>
+                  <label class="color-label hidden" id="artBgColor2Wrap">Cor 2 <input type="color" id="artBgColor2" class="color-picker" value="#dbeafe" /></label>
+                  <button type="button" class="mini-btn hidden" id="btnArtBgDir">Vertical</button>
+                </div>
               </div>
             </div>
 
             <div class="action-row">
               <button type="button" class="btn btn-outline btn-md" id="btnCenterArt">
-                Centralizar Arte
+                Centralizar
               </button>
               <button type="button" class="btn btn-ghost btn-md" id="btnClearArt">
                 Limpar Arte
