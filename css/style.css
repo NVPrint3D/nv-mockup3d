@@ -235,33 +235,40 @@ html, body {
   white-space: nowrap;
 }
 
-.touch-mode-bar {
+.stage-controls-bar {
   position: absolute;
-  bottom: 40px;
+  bottom: 38px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
+  z-index: 8;
+  max-width: calc(100% - 16px);
+}
+
+.touch-mode-bar {
+  display: inline-flex;
+  gap: 4px;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   padding: 4px;
   border-radius: 999px;
   border: 1px solid rgba(226, 232, 240, 0.95);
   box-shadow: var(--shadow-sm);
-  z-index: 8;
 }
 
 .touch-mode-btn {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 8px 14px;
+  padding: 7px 11px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
-  min-height: 36px;
+  min-height: 34px;
   transition: all 0.15s ease;
 }
 
@@ -271,13 +278,49 @@ html, body {
   box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
 }
 
+.view-front-btn {
+  border: 1px solid rgba(29, 78, 216, 0.35);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 42px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.15s ease;
+}
+
+.view-front-btn:active {
+  background: var(--primary-soft);
+}
+
+.rotated-view-hint {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(217, 119, 6, 0.92);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  z-index: 9;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 /* Painel de controles */
 .controls-panel {
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  max-height: 48%;
+  max-height: 55%;
   flex-shrink: 0;
   box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
 }
@@ -308,7 +351,7 @@ html, body {
 }
 
 .tab-body {
-  padding: 14px;
+  padding: 10px 12px;
   overflow-y: auto;
   flex: 1;
 }
@@ -316,7 +359,7 @@ html, body {
 .tab-pane {
   display: none;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .tab-pane.active {
@@ -1008,6 +1051,50 @@ input[type="range"] {
 
 .big-range {
   height: 34px !important;
+}
+
+/* Botões de centralização por zona (cilíndricos) */
+.zone-center-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zone-center-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.zone-center-btns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.zone-btn {
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 7px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.zone-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.zone-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
 }
 
 .hidden {

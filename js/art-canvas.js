@@ -314,13 +314,11 @@ window.NVArtCanvas = class NVArtCanvas {
     // 3. Renderiza cada camada na ordem (baixo -> topo)
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    const isCylindrical = this.productSpec && (this.productSpec.id === 'caneca' || this.productSpec.id === 'garrafa');
 
-    for (const layer of layers) {
+    const drawLayerAt = (layer, cx, cy) => {
       ctx.save();
       ctx.globalAlpha = typeof layer.opacity === 'number' ? layer.opacity : 1.0;
-
-      const cx = w * 0.5 + (layer.offsetX || 0) * w;
-      const cy = h * 0.5 + (layer.offsetY || 0) * h;
       ctx.translate(cx, cy);
       if (layer.rotation) {
         ctx.rotate((layer.rotation * Math.PI) / 180);
@@ -328,14 +326,22 @@ window.NVArtCanvas = class NVArtCanvas {
       if (layer.flipH) {
         ctx.scale(-1, 1);
       }
-
       if (layer.type === 'image' && layer.image) {
         this._drawImageLayer(ctx, layer, w, h);
       } else if (layer.type === 'text') {
         this._drawTextLayer(ctx, layer, w, h);
       }
-
       ctx.restore();
+    };
+
+    for (const layer of layers) {
+      const cx = w * 0.5 + (layer.offsetX || 0) * w;
+      const cy = h * 0.5 + (layer.offsetY || 0) * h;
+      drawLayerAt(layer, cx, cy);
+      if (isCylindrical) {
+        if (cx < w * 0.35) drawLayerAt(layer, cx + w, cy);
+        else if (cx > w * 0.65) drawLayerAt(layer, cx - w, cy);
+      }
     }
 
     targetTex.needsUpdate = true;

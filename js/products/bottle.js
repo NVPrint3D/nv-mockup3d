@@ -83,9 +83,9 @@ window.NV_BUILDERS.garrafa = function buildBottle(artTexture, options) {
   group.add(nozzle);
   disposables.push(capGeo, ringGeo, nozzleBaseGeo, nozzleMat, nozzleGeo);
 
-  // Área de arte 200 x 100 mm enrolada no corpo, centrada de frente (+Z)
-  const arcLength = (200 / (Math.PI * 70)) * Math.PI * 2;
-  const thetaStart = -arcLength * 0.5;
+  // Área de arte 360° no corpo da garrafa (u=0.5 centrado de frente +Z, u=0/1 atrás -Z)
+  const arcLength = Math.PI * 2;
+  const thetaStart = -Math.PI;
   const artGeo = new THREE.CylinderGeometry(
     radius + 0.002,
     radius + 0.002,
@@ -97,7 +97,7 @@ window.NV_BUILDERS.garrafa = function buildBottle(artTexture, options) {
     arcLength
   );
 
-  artTexture.wrapS = THREE.ClampToEdgeWrapping;
+  artTexture.wrapS = THREE.RepeatWrapping;
   artTexture.offset.x = 0;
 
   const artMat = new THREE.MeshPhysicalMaterial({

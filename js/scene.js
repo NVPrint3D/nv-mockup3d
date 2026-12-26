@@ -46,10 +46,26 @@ window.NVScene = class NVScene {
     this.currentProduct = null;
     this.bgMode = 'studio';
     this.isRecording = false;
+    this.baseAzimuth = 0;
+    this.isRotatedView = false;
+    this.onViewRotateChange = null;
+
+    this.controls.addEventListener('change', () => this._checkRotatedView());
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.animate();
+  }
+
+  _checkRotatedView() {
+    if (!this.controls || this.isRecording) return;
+    const curAz = this.controls.getAzimuthalAngle();
+    const diff = Math.atan2(Math.sin(curAz - this.baseAzimuth), Math.cos(curAz - this.baseAzimuth));
+    const rotated = Math.abs(diff) > (10 * Math.PI) / 180;
+    if (rotated !== this.isRotatedView) {
+      this.isRotatedView = rotated;
+      if (this.onViewRotateChange) this.onViewRotateChange(rotated);
+    }
   }
 
   setupLights() {
@@ -180,16 +196,55 @@ window.NVScene = class NVScene {
     this.scene.add(productInstance.group);
 
     if (resetCam && cameraPos && cameraTarget) {
-      this.camera.position.set(...cameraPos);
-      this.controls.target.set(...cameraTarget);
-      this.controls.update();
+      this._snapCamera(cameraPos, cameraTarget, true);
     }
   }
 
-  resetCamera(cameraPos, cameraTarget) {
-    this.camera.position.set(...cameraPos);
-    this.controls.target.set(...cameraTarget);
+  _snapCamera(pos, target, isNamedView = true) {
+    const prevDamping = this.controls.enableDamping;
+    this.controls.enableDamping = false;
+    // Drena qualquer sphericalDelta/panOffset pendente de arrasto manual antes de posicionar
     this.controls.update();
+    this.camera.position.set(...pos);
+    this.controls.target.set(...target);
+    this.controls.update();
+    this.controls.enableDamping = prevDamping;
+    if (isNamedView) {
+      this.baseAzimuth = this.controls.getAzimuthalAngle();
+    }
+    this._checkRotatedView();
+  }
+
+  resetCamera(cameraPos, cameraTarget) {
+    this._snapCamera(cameraPos, cameraTarget, true);
+  }
+
+  setCameraAzimuthOffset(cameraPos, cameraTarget, deltaAz, isNamedView = true) {
+    const dx = cameraPos[0] - cameraTarget[0];
+    const dy = cameraPos[1] - cameraTarget[1];
+    const dz = cameraPos[2] - cameraTarget[2];
+    const rXZ = Math.hypot(dx, dz);
+    const az0 = Math.atan2(dx, dz);
+    const nextAz = az0 + deltaAz;
+    this._snapCamera(
+      [
+        cameraTarget[0] + rXZ * Math.sin(nextAz),
+        cameraTarget[1] + dy,
+        cameraTarget[2] + rXZ * Math.cos(nextAz)
+      ],
+      cameraTarget,
+      isNamedView
+    );
+  }
+
+  setZoneCamera(cameraPos, cameraTarget, phiWorld) {
+    const distXZ = Math.hypot(cameraPos[0], cameraPos[2]);
+    const targetY = cameraTarget[1];
+    this._snapCamera(
+      [distXZ * Math.sin(phiWorld), cameraPos[1], distXZ * Math.cos(phiWorld)],
+      [0, targetY, 0],
+      true
+    );
   }
 
   setInteractionMode(mode) {

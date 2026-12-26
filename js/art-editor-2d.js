@@ -368,7 +368,7 @@ window.NVArtEditor2D = class NVArtEditor2D {
         const dy = (e.clientY - this.lastPos.y) / Math.max(1, rect.height);
         this.lastPos = { x: e.clientX, y: e.clientY };
 
-        const nextX = Math.max(-0.5, Math.min(0.5, (active.offsetX || 0) + dx));
+        const nextX = Math.max(-0.6, Math.min(0.6, (active.offsetX || 0) + dx));
         const nextY = Math.max(-0.5, Math.min(0.5, (active.offsetY || 0) + dy));
         this.artCanvas.updateActiveLayer({ offsetX: nextX, offsetY: nextY });
         if (this.onSyncUi) this.onSyncUi();

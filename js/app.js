@@ -2,7 +2,7 @@
  * Controlador principal da interface NV Mockup 3D (com editor por camadas).
  */
 (function () {
-  const APP_VERSION = '20261225-4';
+  const APP_VERSION = '20261225-7';
 
   // Auto-atualização via version.json (sem cache) com guarda em sessionStorage para evitar loop
   if (typeof window !== 'undefined' && window.location && window.location.protocol.startsWith('http')) {
@@ -109,8 +109,13 @@
   const orbitHint = document.getElementById('orbitHint');
   const btnModeOrbit = document.getElementById('btnModeOrbit');
   const btnModeMove = document.getElementById('btnModeMove');
+  const btnViewFront = document.getElementById('btnViewFront');
+  const rotatedViewHint = document.getElementById('rotatedViewHint');
 
   const scene = new window.NVScene(canvas3d);
+  scene.onViewRotateChange = (rotated) => {
+    rotatedViewHint.classList.toggle('hidden', !rotated);
+  };
   const artCanvas = new window.NVArtCanvas();
 
   const artBoardTitle = document.getElementById('artBoardTitle');
@@ -118,6 +123,8 @@
   const artPreview2d = document.getElementById('artPreview2d');
   const btnToggleGrid = document.getElementById('btnToggleGrid');
   const btnBoardAddPhoto = document.getElementById('btnBoardAddPhoto');
+  const zoneCenterBar = document.getElementById('zoneCenterBar');
+  const zoneBtns = document.querySelectorAll('#zoneCenterBtns .zone-btn');
 
   const quickTextBar = document.getElementById('quickTextBar');
   const quickTextInput = document.getElementById('quickTextInput');
@@ -241,6 +248,7 @@
     mugStyleGroup.classList.toggle('hidden', !spec.hasMugInterior);
     mugMagicGroup.classList.toggle('hidden', !spec.hasMagicToggle);
     coverSideBar.classList.toggle('hidden', !spec.hasBackCover);
+    zoneCenterBar.classList.toggle('hidden', !(spec.id === 'caneca' || spec.id === 'garrafa'));
   }
 
   function rebuildModel(resetCam) {
@@ -294,7 +302,9 @@
 
   function renderLayersUi() {
     const layers = artCanvas.layers;
-    if (layers.length === 0) {
+    const hasLayers = layers.length > 0;
+    zoneBtns.forEach((b) => { b.disabled = !hasLayers; });
+    if (!hasLayers) {
       layersBar.classList.add('hidden');
       layerEditor.classList.add('hidden');
       quickTextBar.classList.add('hidden');
@@ -773,13 +783,112 @@
     }
   });
 
-  btnResetCamera.addEventListener('click', () => {
+  function getCylindricalFrontPhi(spec) {
+    if (spec.id === 'garrafa') return 0.02;
+    const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : 0.41;
+    const rArt = outerR + 0.002;
+    const camPos = spec.cameraPos || [0.15, 0.60, 2.75];
+    const camTarget = spec.cameraTarget || [0.06, 0.48, 0];
+    const ySlice = camTarget[1];
+    const fwd = new THREE.Vector3(camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const projU = (phi) => {
+      const qx = rArt * Math.sin(phi) - camPos[0];
+      const qy = ySlice - camPos[1];
+      const qz = rArt * Math.cos(phi) - camPos[2];
+      return (qx * right.x + qy * right.y + qz * right.z) / Math.max(1e-6, qx * fwd.x + qy * fwd.y + qz * fwd.z);
+    };
+    const distXZ = Math.hypot(camPos[0], camPos[2]);
+    const alphaCam = Math.atan2(camPos[0], camPos[2]);
+    const tangentHalf = Math.acos(Math.min(0.999, rArt / Math.max(rArt + 0.01, distXZ)));
+    let phiL = alphaCam - tangentHalf;
+    let phiR = alphaCam + tangentHalf;
+    if (projU(phiL) > projU(phiR)) { const t = phiL; phiL = phiR; phiR = t; }
+    const uCenter = 0.5 * (projU(phiL) + projU(phiR));
+    let lo = phiL, hi = phiR;
+    for (let i = 0; i < 32; i++) {
+      const mid = 0.5 * (lo + hi);
+      if (projU(mid) < uCenter) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  function getZoneOffsetX(spec, zone) {
+    if (zone === 'front') return 0;
+    const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : (spec.id === 'garrafa' ? 0.35 : 0.41);
+    const circMm = Math.PI * (outerR * 2 * 100);
+    const arcLength = Math.min(Math.PI * 1.96, (spec.artWidthMm / circMm) * Math.PI * 2);
+
+    if (spec.id === 'caneca') {
+      const rotY = -0.22;
+      const gapAngle = Math.PI * 2 - arcLength;
+      const thetaStart = Math.PI * 0.5 + gapAngle * 0.5;
+      const phiFront = getCylindricalFrontPhi(spec);
+
+      const toTexOffset = (phi) => {
+        let th = phi - rotY;
+        while (th < thetaStart) th += Math.PI * 2;
+        while (th >= thetaStart + Math.PI * 2) th -= Math.PI * 2;
+        return (th - thetaStart) / arcLength;
+      };
+
+      const uFront = toTexOffset(phiFront);
+      const mugOffsetX = 0.5 - uFront;
+      const deltaPhi = zone === 'left' ? -Math.PI * 0.5 : (zone === 'right' ? Math.PI * 0.5 : -Math.PI);
+      const uGeomZone = toTexOffset(phiFront + deltaPhi);
+      let uTexZone = (uGeomZone + mugOffsetX) % 1;
+      if (uTexZone < 0) uTexZone += 1;
+      let off = uTexZone - 0.5;
+      if (zone === 'left' && off > 0) off -= 1;
+      if (zone === 'right' && off < 0) off += 1;
+      if (zone === 'back' && off > 0) off -= 1;
+      return Math.max(-0.6, Math.min(0.6, off));
+    }
+
+    if (spec.id === 'garrafa') {
+      if (zone === 'left') return -0.25;
+      if (zone === 'right') return 0.25;
+      if (zone === 'back') return -0.5;
+      return 0;
+    }
+
+    if (zone === 'left') return -Math.min(0.6, (Math.PI * 0.5) / arcLength);
+    if (zone === 'right') return Math.min(0.6, (Math.PI * 0.5) / arcLength);
+    if (zone === 'back') return -Math.min(0.6, Math.PI / arcLength);
+    return 0;
+  }
+
+  function resetViewToFront() {
     const spec = getSpec();
     const camPos = spec.hasBackCover && state.coverSide === 'back'
       ? [-spec.cameraPos[0], spec.cameraPos[1], -spec.cameraPos[2]]
       : spec.cameraPos;
     scene.resetCamera(camPos, spec.cameraTarget);
+  }
+
+  zoneBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const active = artCanvas.getActiveLayer();
+      if (!active) return;
+      const spec = getSpec();
+      const zone = btn.dataset.zone;
+      const nextOffsetX = getZoneOffsetX(spec, zone);
+      artCanvas.updateActiveLayer({ offsetX: nextOffsetX });
+      renderLayersUi();
+
+      if (zone === 'front') {
+        resetViewToFront();
+      } else {
+        const phiFront = getCylindricalFrontPhi(spec);
+        const deltaPhi = zone === 'left' ? -Math.PI * 0.5 : (zone === 'right' ? Math.PI * 0.5 : -Math.PI);
+        scene.setZoneCamera(spec.cameraPos, spec.cameraTarget, phiFront + deltaPhi);
+      }
+    });
   });
+
+  btnViewFront.addEventListener('click', resetViewToFront);
+
+  btnResetCamera.addEventListener('click', resetViewToFront);
 
   // Modo de toque: Girar produto vs Mover arte
   let interactionMode = 'orbit';
@@ -933,8 +1042,10 @@
 
   // API para testes automatizados
   window.__NV_APP__ = {
+    scene,
     artCanvas,
     artEditor2D,
+    getZoneOffsetX: (zone) => getZoneOffsetX(getSpec(), zone),
     selectProduct,
     selectMugModel,
     setCoverSide,

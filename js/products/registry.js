@@ -244,7 +244,7 @@ window.NV_PRODUCTS = {
         { name: 'Vermelho', hex: '#dc2626' },
         { name: 'Verde', hex: '#15803d' }
       ],
-      cameraPos: [0.22, 1.15, 4.15],
+      cameraPos: [0.083, 1.15, 4.15],
       cameraTarget: [0, 1.02, 0]
     },
 
