@@ -139,24 +139,32 @@ window.NVArtEditor2D = class NVArtEditor2D {
     const srcCanvas = this.artCanvas.getCurrentCanvas ? this.artCanvas.getCurrentCanvas() : this.artCanvas.canvas;
     ctx.drawImage(srcCanvas, 0, 0, w, h);
 
-    // Guia visual de frente vs lado/verso para produtos cilíndricos (caneca e garrafa)
+    // Guia visual da frente visível (ESQUERDO / CENTRO / DIREITO) alinhada a 1/4, 1/2 e 3/4 da silhueta
     const spec = this.artCanvas.productSpec;
     if (spec && (spec.id === 'caneca' || spec.id === 'garrafa')) {
       const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : (spec.id === 'garrafa' ? 0.35 : 0.41);
       const circMm = Math.PI * (outerR * 2 * 100);
-      const arcLength = Math.min(Math.PI * 1.96, (spec.artWidthMm / circMm) * Math.PI * 2);
-      const frontFrac = Math.min(0.72, 2.55 / Math.max(0.5, arcLength));
-      const xLeft = w * (0.5 - frontFrac * 0.5);
-      const xRight = w * (0.5 + frontFrac * 0.5);
+      const arcLength = spec.id === 'garrafa'
+        ? Math.PI * 2
+        : Math.min(Math.PI * 1.96, (spec.artWidthMm / circMm) * Math.PI * 2);
+      // Centro das faixas ESQUERDO/DIREITO = exatamente o mesmo offsetX dos botões Lado esq./dir.
+      const sideOffsetFrac = this.getZoneSideFrac
+        ? this.getZoneSideFrac(spec)
+        : Math.min(0.22, (Math.PI / 6) / Math.max(0.5, arcLength));
+      const thirdW = w * sideOffsetFrac;
+      const xT1 = w * 0.5 - thirdW * 0.5;
+      const xT2 = w * 0.5 + thirdW * 0.5;
+      const xLeft = w * 0.5 - thirdW * 1.5;
+      const xRight = w * 0.5 + thirdW * 1.5;
 
       ctx.save();
       // Sombreado sutil nas laterais (lado / verso)
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.065)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
       ctx.fillRect(0, 0, xLeft, h);
       ctx.fillRect(xRight, 0, w - xRight, h);
 
-      // Divisórias verticais da zona frontal
-      ctx.strokeStyle = 'rgba(29, 78, 216, 0.38)';
+      // Divisórias externas da janela frontal
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.48)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 4]);
       [xLeft, xRight].forEach((bx) => {
@@ -165,31 +173,46 @@ window.NVArtEditor2D = class NVArtEditor2D {
         ctx.lineTo(bx, h);
         ctx.stroke();
       });
+
+      // Divisórias internas dos 3 terços (ESQUERDO / CENTRO / DIREITO)
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.28)';
+      ctx.lineWidth = 1;
+      [xT1, xT2].forEach((bx) => {
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx, h);
+        ctx.stroke();
+      });
       ctx.setLineDash([]);
 
-      // Rótulos bem visíveis e com alto contraste
-      const frontFont = Math.max(13, Math.round(h * 0.085));
-      ctx.font = `800 ${frontFont}px sans-serif`;
+      // Rótulos ESQUERDO / CENTRO / DIREITO sem se sobrepor e legíveis sobre arte
+      const labelFont = Math.max(8, Math.min(11, Math.round(Math.min(w * 0.021, h * 0.048))));
+      ctx.font = `800 ${labelFont}px sans-serif`;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
 
-      const pillW = Math.max(66, frontFont * 4.8);
-      const pillH = frontFont + 8;
-      const pillY = 6;
-      ctx.fillStyle = 'rgba(29, 78, 216, 0.88)';
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(w * 0.5 - pillW * 0.5, pillY, pillW, pillH, 999);
-      else ctx.rect(w * 0.5 - pillW * 0.5, pillY, pillW, pillH);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('FRENTE', w * 0.5, pillY + pillH * 0.5 + 0.5);
+      const pillH = labelFont + 6;
+      const drawBadge = (cx, py, text, bg, fg) => {
+        const tw = ctx.measureText(text).width + 8;
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx - tw * 0.5, py, tw, pillH, 999);
+        else ctx.rect(cx - tw * 0.5, py, tw, pillH);
+        ctx.fill();
+        ctx.fillStyle = fg;
+        ctx.fillText(text, cx, py + pillH * 0.5 + 0.5);
+      };
 
-      const sideFont = Math.max(11, Math.round(h * 0.065));
+      drawBadge(w * 0.5, 4, 'CENTRO', 'rgba(29, 78, 216, 0.94)', '#ffffff');
+      drawBadge(w * (0.5 - sideOffsetFrac), 4 + pillH + 3, 'ESQUERDO', 'rgba(15, 23, 42, 0.86)', '#ffffff');
+      drawBadge(w * (0.5 + sideOffsetFrac), 4 + pillH + 3, 'DIREITO', 'rgba(15, 23, 42, 0.86)', '#ffffff');
+
+      const sideFont = Math.max(9, Math.min(11, Math.round(h * 0.052)));
       ctx.font = `700 ${sideFont}px sans-serif`;
       ctx.textBaseline = 'top';
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      if (xLeft > 54) ctx.fillText('lado/verso', xLeft * 0.5, 8);
-      if (w - xRight > 54) ctx.fillText('lado/verso', xRight + (w - xRight) * 0.5, 8);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      if (xLeft > 56) ctx.fillText('lado/verso', xLeft * 0.5, 7);
+      if (w - xRight > 56) ctx.fillText('lado/verso', xRight + (w - xRight) * 0.5, 7);
       ctx.restore();
     }
 

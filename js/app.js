@@ -2,7 +2,7 @@
  * Controlador principal da interface NV Mockup 3D (com editor por camadas).
  */
 (function () {
-  const APP_VERSION = '20261225-7';
+  const APP_VERSION = '20261225-10';
 
   // Auto-atualização via version.json (sem cache) com guarda em sessionStorage para evitar loop
   if (typeof window !== 'undefined' && window.location && window.location.protocol.startsWith('http')) {
@@ -143,6 +143,7 @@
     renderLayersUi();
     updateDpiUi();
   });
+  artEditor2D.getZoneSideFrac = (spec) => Math.abs(getZoneOffsetX(spec, 'left'));
 
   artCanvas.onRender = () => artEditor2D.draw();
 
@@ -783,9 +784,8 @@
     }
   });
 
-  function getCylindricalFrontPhi(spec) {
-    if (spec.id === 'garrafa') return 0.02;
-    const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : 0.41;
+  function getCylindricalSilhouettePhi(spec, frac = 0.5) {
+    const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : (spec.id === 'garrafa' ? 0.35 : 0.41);
     const rArt = outerR + 0.002;
     const camPos = spec.cameraPos || [0.15, 0.60, 2.75];
     const camTarget = spec.cameraTarget || [0.06, 0.48, 0];
@@ -804,58 +804,77 @@
     let phiL = alphaCam - tangentHalf;
     let phiR = alphaCam + tangentHalf;
     if (projU(phiL) > projU(phiR)) { const t = phiL; phiL = phiR; phiR = t; }
-    const uCenter = 0.5 * (projU(phiL) + projU(phiR));
+    const uL = projU(phiL);
+    const uR = projU(phiR);
+    const uTarget = uL + frac * (uR - uL);
     let lo = phiL, hi = phiR;
     for (let i = 0; i < 32; i++) {
       const mid = 0.5 * (lo + hi);
-      if (projU(mid) < uCenter) lo = mid; else hi = mid;
+      if (projU(mid) < uTarget) lo = mid; else hi = mid;
     }
     return 0.5 * (lo + hi);
+  }
+
+  function getCylindricalFrontPhi(spec) {
+    if (spec.id === 'garrafa') return 0.02;
+    return getCylindricalSilhouettePhi(spec, 0.5);
   }
 
   function getZoneOffsetX(spec, zone) {
     if (zone === 'front') return 0;
     const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : (spec.id === 'garrafa' ? 0.35 : 0.41);
     const circMm = Math.PI * (outerR * 2 * 100);
-    const arcLength = Math.min(Math.PI * 1.96, (spec.artWidthMm / circMm) * Math.PI * 2);
-
-    if (spec.id === 'caneca') {
-      const rotY = -0.22;
-      const gapAngle = Math.PI * 2 - arcLength;
-      const thetaStart = Math.PI * 0.5 + gapAngle * 0.5;
-      const phiFront = getCylindricalFrontPhi(spec);
-
-      const toTexOffset = (phi) => {
-        let th = phi - rotY;
-        while (th < thetaStart) th += Math.PI * 2;
-        while (th >= thetaStart + Math.PI * 2) th -= Math.PI * 2;
-        return (th - thetaStart) / arcLength;
-      };
-
-      const uFront = toTexOffset(phiFront);
-      const mugOffsetX = 0.5 - uFront;
-      const deltaPhi = zone === 'left' ? -Math.PI * 0.5 : (zone === 'right' ? Math.PI * 0.5 : -Math.PI);
-      const uGeomZone = toTexOffset(phiFront + deltaPhi);
-      let uTexZone = (uGeomZone + mugOffsetX) % 1;
-      if (uTexZone < 0) uTexZone += 1;
-      let off = uTexZone - 0.5;
-      if (zone === 'left' && off > 0) off -= 1;
-      if (zone === 'right' && off < 0) off += 1;
-      if (zone === 'back' && off > 0) off -= 1;
-      return Math.max(-0.6, Math.min(0.6, off));
-    }
+    const arcLength = spec.id === 'garrafa'
+      ? Math.PI * 2
+      : Math.min(Math.PI * 1.96, (spec.artWidthMm / circMm) * Math.PI * 2);
 
     if (spec.id === 'garrafa') {
-      if (zone === 'left') return -0.25;
-      if (zone === 'right') return 0.25;
+      if (zone === 'left') {
+        const phiQ = getCylindricalSilhouettePhi({ ...spec, id: 'garrafa_proj', geometry: { outerR: 0.35 } }, 0.25);
+        return (phiQ - 0.02) / (Math.PI * 2);
+      }
+      if (zone === 'right') {
+        const phiQ = getCylindricalSilhouettePhi({ ...spec, id: 'garrafa_proj', geometry: { outerR: 0.35 } }, 0.75);
+        return (phiQ - 0.02) / (Math.PI * 2);
+      }
       if (zone === 'back') return -0.5;
       return 0;
     }
 
-    if (zone === 'left') return -Math.min(0.6, (Math.PI * 0.5) / arcLength);
-    if (zone === 'right') return Math.min(0.6, (Math.PI * 0.5) / arcLength);
-    if (zone === 'back') return -Math.min(0.6, Math.PI / arcLength);
-    return 0;
+    const rotY = -0.22;
+    const gapAngle = Math.PI * 2 - arcLength;
+    const thetaStart = Math.PI * 0.5 + gapAngle * 0.5;
+    const phiFront = getCylindricalFrontPhi(spec);
+
+    const toTexOffset = (phi) => {
+      let th = phi - rotY;
+      while (th < thetaStart) th += Math.PI * 2;
+      while (th >= thetaStart + Math.PI * 2) th -= Math.PI * 2;
+      return (th - thetaStart) / arcLength;
+    };
+
+    const uFront = toTexOffset(phiFront);
+    const mugOffsetX = 0.5 - uFront;
+
+    if (zone === 'back') {
+      const uGeomBack = toTexOffset(phiFront - Math.PI);
+      let uTexBack = (uGeomBack + mugOffsetX) % 1;
+      if (uTexBack < 0) uTexBack += 1;
+      let off = uTexBack - 0.5;
+      if (off > 0) off -= 1;
+      return Math.max(-0.6, Math.min(0.6, off));
+    }
+
+    // Lado esq. (1/4 da silhueta) e Lado dir. (3/4 da silhueta) calibrados por projeção exata
+    const frac = zone === 'left' ? 0.25 : 0.75;
+    const phiZone = getCylindricalSilhouettePhi(spec, frac);
+    const uGeomZone = toTexOffset(phiZone);
+    let uTexZone = (uGeomZone + mugOffsetX) % 1;
+    if (uTexZone < 0) uTexZone += 1;
+    let off = uTexZone - 0.5;
+    if (zone === 'left' && off > 0) off -= 1;
+    if (zone === 'right' && off < 0) off += 1;
+    return Math.max(-0.6, Math.min(0.6, off));
   }
 
   function resetViewToFront() {
@@ -874,14 +893,14 @@
       const zone = btn.dataset.zone;
       const nextOffsetX = getZoneOffsetX(spec, zone);
       artCanvas.updateActiveLayer({ offsetX: nextOffsetX });
+      artCanvas.bringActiveLayerToTop();
       renderLayersUi();
 
-      if (zone === 'front') {
-        resetViewToFront();
-      } else {
+      if (zone === 'back') {
         const phiFront = getCylindricalFrontPhi(spec);
-        const deltaPhi = zone === 'left' ? -Math.PI * 0.5 : (zone === 'right' ? Math.PI * 0.5 : -Math.PI);
-        scene.setZoneCamera(spec.cameraPos, spec.cameraTarget, phiFront + deltaPhi);
+        scene.setZoneCamera(spec.cameraPos, spec.cameraTarget, phiFront - Math.PI);
+      } else {
+        resetViewToFront();
       }
     });
   });

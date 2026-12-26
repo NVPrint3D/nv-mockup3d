@@ -224,6 +224,14 @@ window.NVArtCanvas = class NVArtCanvas {
     this.render();
   }
 
+  bringActiveLayerToTop() {
+    const idx = this.layers.findIndex((l) => l.id === this.activeLayerId);
+    if (idx === -1 || idx === this.layers.length - 1) return;
+    const [item] = this.layers.splice(idx, 1);
+    this.layers.push(item);
+    this.render();
+  }
+
   centerActiveLayer() {
     const layer = this.getActiveLayer();
     if (!layer) return;
