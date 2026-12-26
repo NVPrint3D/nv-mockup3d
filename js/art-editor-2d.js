@@ -167,18 +167,29 @@ window.NVArtEditor2D = class NVArtEditor2D {
       });
       ctx.setLineDash([]);
 
-      // Rótulos discretos
-      const fontSize = Math.max(10, Math.round(h * 0.055));
-      ctx.font = `700 ${fontSize}px sans-serif`;
-      ctx.textBaseline = 'top';
+      // Rótulos bem visíveis e com alto contraste
+      const frontFont = Math.max(13, Math.round(h * 0.085));
+      ctx.font = `800 ${frontFont}px sans-serif`;
+      ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(29, 78, 216, 0.72)';
-      ctx.fillText('FRENTE', w * 0.5, 5);
 
-      ctx.font = `600 ${Math.max(9, fontSize - 1)}px sans-serif`;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.50)';
-      if (xLeft > 42) ctx.fillText('lado/verso', xLeft * 0.5, 5);
-      if (w - xRight > 42) ctx.fillText('lado/verso', xRight + (w - xRight) * 0.5, 5);
+      const pillW = Math.max(66, frontFont * 4.8);
+      const pillH = frontFont + 8;
+      const pillY = 6;
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.88)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(w * 0.5 - pillW * 0.5, pillY, pillW, pillH, 999);
+      else ctx.rect(w * 0.5 - pillW * 0.5, pillY, pillW, pillH);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('FRENTE', w * 0.5, pillY + pillH * 0.5 + 0.5);
+
+      const sideFont = Math.max(11, Math.round(h * 0.065));
+      ctx.font = `700 ${sideFont}px sans-serif`;
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      if (xLeft > 54) ctx.fillText('lado/verso', xLeft * 0.5, 8);
+      if (w - xRight > 54) ctx.fillText('lado/verso', xRight + (w - xRight) * 0.5, 8);
       ctx.restore();
     }
 

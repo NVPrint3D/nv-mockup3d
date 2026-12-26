@@ -2,6 +2,26 @@
  * Controlador principal da interface NV Mockup 3D (com editor por camadas).
  */
 (function () {
+  const APP_VERSION = '20261225-4';
+
+  // Auto-atualização via version.json (sem cache) com guarda em sessionStorage para evitar loop
+  if (typeof window !== 'undefined' && window.location && window.location.protocol.startsWith('http')) {
+    fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const srvVer = data && data.version ? String(data.version) : '';
+        if (!srvVer || srvVer === APP_VERSION) return;
+        try {
+          if (sessionStorage.getItem('nv_reloaded_version') === srvVer) return;
+          sessionStorage.setItem('nv_reloaded_version', srvVer);
+        } catch {}
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('v', srvVer);
+        window.location.replace(nextUrl.toString());
+      })
+      .catch(() => {});
+  }
+
   const products = window.NV_PRODUCTS;
   const builders = window.NV_BUILDERS;
 
