@@ -139,6 +139,49 @@ window.NVArtEditor2D = class NVArtEditor2D {
     const srcCanvas = this.artCanvas.getCurrentCanvas ? this.artCanvas.getCurrentCanvas() : this.artCanvas.canvas;
     ctx.drawImage(srcCanvas, 0, 0, w, h);
 
+    // Guia visual de frente vs lado/verso para produtos cilíndricos (caneca e garrafa)
+    const spec = this.artCanvas.productSpec;
+    if (spec && (spec.id === 'caneca' || spec.id === 'garrafa')) {
+      const outerR = spec.geometry && spec.geometry.outerR ? spec.geometry.outerR : (spec.id === 'garrafa' ? 0.35 : 0.41);
+      const circMm = Math.PI * (outerR * 2 * 100);
+      const arcLength = Math.min(Math.PI * 1.96, (spec.artWidthMm / circMm) * Math.PI * 2);
+      const frontFrac = Math.min(0.72, 2.55 / Math.max(0.5, arcLength));
+      const xLeft = w * (0.5 - frontFrac * 0.5);
+      const xRight = w * (0.5 + frontFrac * 0.5);
+
+      ctx.save();
+      // Sombreado sutil nas laterais (lado / verso)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.065)';
+      ctx.fillRect(0, 0, xLeft, h);
+      ctx.fillRect(xRight, 0, w - xRight, h);
+
+      // Divisórias verticais da zona frontal
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.38)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      [xLeft, xRight].forEach((bx) => {
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx, h);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Rótulos discretos
+      const fontSize = Math.max(10, Math.round(h * 0.055));
+      ctx.font = `700 ${fontSize}px sans-serif`;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.72)';
+      ctx.fillText('FRENTE', w * 0.5, 5);
+
+      ctx.font = `600 ${Math.max(9, fontSize - 1)}px sans-serif`;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.50)';
+      if (xLeft > 42) ctx.fillText('lado/verso', xLeft * 0.5, 5);
+      if (w - xRight > 42) ctx.fillText('lado/verso', xRight + (w - xRight) * 0.5, 5);
+      ctx.restore();
+    }
+
     // Grade leve opcional + marca de centro
     if (this.showGrid) {
       ctx.save();

@@ -877,24 +877,39 @@ input[type="range"] {
   to { transform: rotate(360deg); }
 }
 
-/* Melhoria 3: Chips de modelos de caneca */
+/* Melhoria 3: Chips de modelos de caneca visíveis na barra superior do painel */
+.mug-model-bar {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mug-model-label {
+  font-size: 11.5px !important;
+  color: var(--text-muted) !important;
+}
+
 .model-chips-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .model-chip {
   border: 1.5px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  border-radius: 10px;
-  padding: 9px 8px;
-  font-size: 12.5px;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
-  min-height: 38px;
+  min-height: 28px;
   transition: all 0.15s ease;
 }
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NV Mockup 3D — Visualizador de Produtos Personalizados</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261225-3" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -14,7 +14,7 @@
         <div class="brand-mark" aria-hidden="true">NV</div>
         <div class="brand-text">
           <h1>NV Mockup 3D</h1>
-          <span class="brand-sub">NV Papelaria &amp; NVPrint3d</span>
+          <span class="brand-sub">NV Papelaria &amp; NVPrint3d • v25/12-3</span>
         </div>
       </div>
 
@@ -63,6 +63,14 @@
 
       <!-- Painel de controles (mobile-first embaixo, desktop à direita) -->
       <aside class="controls-panel" aria-label="Controles de personalização">
+        <!-- Modelos da Caneca visíveis na primeira tela sem trocar de aba -->
+        <div class="mug-model-bar" id="mugModelGroup">
+          <label class="group-label mug-model-label">Modelo da caneca</label>
+          <div class="model-chips-grid" id="mugModelGrid">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
         <div class="panel-tabs" role="tablist">
           <button class="tab-btn active" data-tab="arte" role="tab" aria-selected="true">Arte</button>
           <button class="tab-btn" data-tab="produto" role="tab" aria-selected="false">Produto</button>
@@ -109,6 +117,7 @@
                 <span id="artBoardTitle">Área plana: 251 × 95 mm</span>
                 <div class="art-board-actions">
                   <button type="button" class="mini-btn photo-btn" id="btnBoardAddPhoto">+ Foto</button>
+                  <button type="button" class="mini-btn" id="btnCenterArt" title="Centralizar camada selecionada">Centralizar</button>
                   <button type="button" class="mini-btn active" id="btnToggleGrid">Grade</button>
                 </div>
               </div>
@@ -315,9 +324,6 @@
             </div>
 
             <div class="action-row">
-              <button type="button" class="btn btn-outline btn-md" id="btnCenterArt">
-                Centralizar
-              </button>
               <button type="button" class="btn btn-ghost btn-md" id="btnClearArt">
                 Limpar Arte
               </button>
@@ -326,13 +332,6 @@
 
           <!-- ABA PRODUTO -->
           <div class="tab-pane" id="tab-produto">
-            <!-- Modelos da Caneca (Melhoria 3) -->
-            <div class="control-group" id="mugModelGroup">
-              <label class="group-label">Modelo da caneca</label>
-              <div class="model-chips-grid" id="mugModelGrid">
-                <!-- Preenchido via JS -->
-              </div>
-            </div>
 
             <!-- Alternância Fria / Quente (Caneca Mágica) -->
             <div class="control-group hidden" id="mugMagicGroup">
@@ -424,20 +423,20 @@
   </div>
 
   <!-- Three.js local (funciona 100% offline e com 1 clique via file://) -->
-  <script src="vendor/three.min.js"></script>
-  <script src="vendor/OrbitControls.js"></script>
-  <script src="vendor/RoomEnvironment.js"></script>
+  <script src="vendor/three.min.js?v=20261225-3"></script>
+  <script src="vendor/OrbitControls.js?v=20261225-3"></script>
+  <script src="vendor/RoomEnvironment.js?v=20261225-3"></script>
 
   <!-- Módulos do app -->
-  <script src="js/products/registry.js"></script>
-  <script src="js/products/mug.js"></script>
-  <script src="js/products/notebook.js"></script>
-  <script src="js/products/bottle.js"></script>
-  <script src="js/products/tshirt.js"></script>
-  <script src="js/products/keychain.js"></script>
-  <script src="js/art-canvas.js"></script>
-  <script src="js/art-editor-2d.js"></script>
-  <script src="js/scene.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/products/registry.js?v=20261225-3"></script>
+  <script src="js/products/mug.js?v=20261225-3"></script>
+  <script src="js/products/notebook.js?v=20261225-3"></script>
+  <script src="js/products/bottle.js?v=20261225-3"></script>
+  <script src="js/products/tshirt.js?v=20261225-3"></script>
+  <script src="js/products/keychain.js?v=20261225-3"></script>
+  <script src="js/art-canvas.js?v=20261225-3"></script>
+  <script src="js/art-editor-2d.js?v=20261225-3"></script>
+  <script src="js/scene.js?v=20261225-3"></script>
+  <script src="js/app.js?v=20261225-3"></script>
 </body>
 </html>

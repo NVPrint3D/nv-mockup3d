@@ -227,10 +227,8 @@ window.NVArtCanvas = class NVArtCanvas {
   centerActiveLayer() {
     const layer = this.getActiveLayer();
     if (!layer) return;
-    layer.scale = 1.0;
     layer.offsetX = 0;
     layer.offsetY = 0;
-    layer.rotation = 0;
     this.render();
   }
 
